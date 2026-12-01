@@ -17,19 +17,30 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import com.dayos.app.data.local.entity.ScheduleBlockEntity
+import com.dayos.app.domain.B1TimetableProvider
 import com.dayos.app.ui.DayosViewModel
 import com.dayos.app.ui.theme.*
 import com.dayos.scheduling.model.BlockStatus
 import com.dayos.scheduling.model.ItemKind
 import com.dayos.scheduling.model.SchedulingMode
+import java.time.DayOfWeek
+import java.time.LocalDate
 
 @Composable
 fun ScheduleScreen(vm: DayosViewModel) {
     val c = DayosTheme.colors
-    val blocks by vm.todayBlocks.collectAsState()
+    val selectedDate by vm.selectedScheduleDate.collectAsState()
+    val blocks by vm.selectedDateBlocks.collectAsState()
     val settings by vm.settings.collectAsState()
     val proposal by vm.pendingProposal.collectAsState()
     val changeLogs by vm.scheduleChangeLogs.collectAsState()
+
+    val weekDays = remember {
+        val monday = LocalDate.now().with(DayOfWeek.MONDAY)
+        (0L..6L).map { monday.plusDays(it) }
+    }
+    val devProfile = remember(selectedDate) { B1TimetableProvider.getPersonalDevProfile(selectedDate.dayOfWeek) }
+    val timetableExpired = remember(selectedDate) { B1TimetableProvider.isExpired(selectedDate) }
 
     var showUnexpectedDialog by remember { mutableStateOf(false) }
 
@@ -72,6 +83,64 @@ fun ScheduleScreen(vm: DayosViewModel) {
         }
 
         Spacer(modifier = Modifier.height(10.dp))
+
+        // Mon-Sun Weekly Day Strip (Confirmed B1 Timetable Week)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            weekDays.forEach { d ->
+                val isSelected = d == selectedDate
+                val isToday = d == LocalDate.now()
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(if (isSelected) c.accentMuted else c.surface)
+                        .border(
+                            width = if (isSelected) 1.dp else 0.75.dp,
+                            color = if (isSelected) c.accent else c.border,
+                            shape = RoundedCornerShape(8.dp)
+                        )
+                        .clickable { vm.selectScheduleDate(d) }
+                        .padding(vertical = 6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = d.dayOfWeek.name.take(3),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (isSelected) c.accent else c.textTertiary
+                    )
+                    Text(
+                        text = d.dayOfMonth.toString(),
+                        style = TabularTimeStyle,
+                        color = if (isSelected || isToday) c.textPrimary else c.textSecondary
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        // Day's Preferred Personal Development Window & B1 Timetable Status
+        DayosSurfaceContainer {
+            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
+                val windowText = devProfile.preferredWindow?.let {
+                    "${formatMinuteOfDay(it.startMinute)}–${formatMinuteOfDay(it.endMinute)}"
+                } ?: "Flexible"
+                Text(
+                    text = if (timetableExpired) {
+                        "B1 Timetable expired on 29 Dec 2026 — update timetable for new semester."
+                    } else {
+                        "Dev window: $windowText  ·  ${devProfile.focusThemes.joinToString(", ")}"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (timetableExpired) c.warning else c.textSecondary
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
 
         // Scheduling Mode Selector (Automatic / Assisted / Manual)
         Row(

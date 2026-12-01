@@ -4,8 +4,13 @@ import android.app.Application
 import com.dayos.app.alarm.AlarmScheduler
 import com.dayos.app.data.local.DayosDatabase
 import com.dayos.app.data.local.UserPreferencesStore
+import com.dayos.app.domain.AnkushProfileSeeder
 import com.dayos.app.domain.DataExportManager
 import com.dayos.app.domain.DayosCoordinator
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import com.dayos.app.notifications.DayosNotificationChannels
 import com.dayos.app.notifications.NotificationEngine
 import com.dayos.app.organizer.ObsidianVaultManager
@@ -64,5 +69,9 @@ class DayosApplication : Application() {
         )
 
         CalendarSyncWorker.schedulePeriodic(this)
+
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            AnkushProfileSeeder.seedIfNeeded(database, preferencesStore)
+        }
     }
 }

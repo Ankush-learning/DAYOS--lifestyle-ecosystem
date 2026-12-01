@@ -399,7 +399,10 @@ class DayosCoordinator(
         val items = mutableListOf<SchedulableItem>()
         val goals = db.goalDao().observeActiveGoals().first().associateBy { it.id }
 
-        // 1. Fixed calendar events from Google Calendar / local calendar
+        // 1. Confirmed B1 College Timetable (protected classes, commute, lunch through 29 Dec 2026)
+        items.addAll(B1TimetableProvider.toProtectedSchedulableItems(date))
+
+        // 2. Fixed calendar events from Google Calendar / local calendar
         for (ev in calendarEvents) {
             if (ev.isFixedCommitment) {
                 items.add(

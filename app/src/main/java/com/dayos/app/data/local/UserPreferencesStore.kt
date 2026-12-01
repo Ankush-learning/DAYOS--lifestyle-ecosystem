@@ -11,6 +11,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.dayos.scheduling.model.SchedulingMode
 import com.dayos.scheduling.model.SchedulingPreferences
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 private val Context.dayosPrefsDataStore: DataStore<Preferences> by preferencesDataStore(name = "dayos_preferences")
@@ -53,6 +54,7 @@ class UserPreferencesStore(private val context: Context) {
         val NOTIFICATIONS_ENABLED = booleanPreferencesKey("notifications_enabled")
         val OBSIDIAN_VAULT_URI = stringPreferencesKey("obsidian_vault_uri")
         val AUTO_ORGANIZE_FILES = booleanPreferencesKey("auto_organize_files")
+        val PROFILE_SEEDED_V1 = booleanPreferencesKey("ankush_profile_seeded_v1")
     }
 
     val settingsFlow: Flow<DayosUserSettings> = context.dayosPrefsDataStore.data.map { prefs ->
@@ -98,5 +100,13 @@ class UserPreferencesStore(private val context: Context) {
 
     suspend fun setAutoOrganizeFiles(enabled: Boolean) {
         context.dayosPrefsDataStore.edit { it[Keys.AUTO_ORGANIZE_FILES] = enabled }
+    }
+
+    suspend fun isProfileSeeded(): Boolean {
+        return context.dayosPrefsDataStore.data.first()[Keys.PROFILE_SEEDED_V1] ?: false
+    }
+
+    suspend fun markProfileSeeded() {
+        context.dayosPrefsDataStore.edit { it[Keys.PROFILE_SEEDED_V1] = true }
     }
 }

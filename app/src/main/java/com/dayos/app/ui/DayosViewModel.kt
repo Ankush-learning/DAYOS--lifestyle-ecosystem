@@ -22,12 +22,14 @@ import com.dayos.scheduling.model.PriorityLevel
 import com.dayos.scheduling.model.SchedulableItem
 import com.dayos.scheduling.model.SchedulePlan
 import com.dayos.scheduling.model.SchedulingMode
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -45,6 +47,18 @@ class DayosViewModel(application: Application) : AndroidViewModel(application) {
 
     val settings: StateFlow<DayosUserSettings> = app.preferencesStore.settingsFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), DayosUserSettings())
+
+    private val _selectedScheduleDate = MutableStateFlow(LocalDate.now())
+    val selectedScheduleDate: StateFlow<LocalDate> = _selectedScheduleDate.asStateFlow()
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val selectedDateBlocks: StateFlow<List<ScheduleBlockEntity>> = _selectedScheduleDate
+        .flatMapLatest { date -> db.scheduleDao().observeBlocksForDate(date.toString()) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    fun selectScheduleDate(date: LocalDate) {
+        _selectedScheduleDate.value = date
+    }
 
     val todayBlocks: StateFlow<List<ScheduleBlockEntity>> = db.scheduleDao()
         .observeBlocksForDate(todayIso)
@@ -202,7 +216,8 @@ class DayosViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun generateOrOptimizeToday(forceApply: Boolean = false) = viewModelScope.launch {
-        val plan = coordinator.replanDay(LocalDate.now(), forceApply = forceApply)
+        val targetDate = _selectedScheduleDate.value
+        val plan = coordinator.replanDay(targetDate, forceApply = forceApply)
         _statusBanner.value = if (plan.requiresApproval && !forceApply) {
             "Proposed ${plan.changes.size} schedule updates — review to apply."
         } else {
@@ -214,7 +229,7 @@ class DayosViewModel(application: Application) : AndroidViewModel(application) {
         if (title.isBlank() || endMinute <= startMinute) return@launch
         val plan = coordinator.addUnexpectedCommitment(
             title = title.trim(),
-            date = LocalDate.now(),
+            date = _selectedScheduleDate.value,
             startMinute = startMinute,
             endMinute = endMinute
         )
