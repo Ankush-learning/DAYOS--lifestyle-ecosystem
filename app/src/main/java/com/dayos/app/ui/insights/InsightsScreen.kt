@@ -55,11 +55,20 @@ fun InsightsScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", tint = c.textPrimary)
                     }
-                    Text("Intelligence", style = MaterialTheme.typography.headlineMedium, color = c.textPrimary)
+                    Text(
+                        "Intelligence",
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = c.textPrimary,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                    )
                 }
                 OutlinedButton(
                     onClick = { exportLauncher.launch("dayos-backup-${LocalDate.now()}.json") },
@@ -68,7 +77,7 @@ fun InsightsScreen(
                 ) {
                     Icon(Icons.Outlined.Download, contentDescription = null, modifier = Modifier.size(15.dp), tint = c.textPrimary)
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Export JSON", style = MaterialTheme.typography.labelLarge, color = c.textPrimary)
+                    Text("Export JSON", style = MaterialTheme.typography.labelLarge, color = c.textPrimary, maxLines = 1, softWrap = false)
                 }
             }
         }

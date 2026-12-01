@@ -55,18 +55,27 @@ fun KnowledgeScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", tint = c.textPrimary)
                     }
-                    Text("Knowledge", style = MaterialTheme.typography.headlineMedium, color = c.textPrimary)
+                    Text(
+                        "Knowledge",
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = c.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
                 OutlinedButton(
                     onClick = { vm.createDailyNote() },
                     shape = RoundedCornerShape(8.dp),
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
                 ) {
-                    Text("Daily Note", style = MaterialTheme.typography.labelLarge, color = c.textPrimary)
+                    Text("Daily Note", style = MaterialTheme.typography.labelLarge, color = c.textPrimary, maxLines = 1, softWrap = false)
                 }
             }
 

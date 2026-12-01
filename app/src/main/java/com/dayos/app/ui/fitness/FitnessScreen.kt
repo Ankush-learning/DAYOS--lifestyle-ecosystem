@@ -205,14 +205,14 @@ private fun WorkoutCard(
             }
 
             if (!workout.completed) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                DayosScrollableChipRow {
                     OutlinedButton(onClick = onAddSet, shape = RoundedCornerShape(8.dp)) {
-                        Text("+ Log Set", color = c.textPrimary)
+                        Text("+ Log Set", color = c.textPrimary, maxLines = 1, softWrap = false)
                     }
                     Button(onClick = onComplete, shape = RoundedCornerShape(8.dp)) {
                         Icon(Icons.Outlined.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Finish Workout")
+                        Text("Finish Workout", maxLines = 1, softWrap = false)
                     }
                 }
             }

@@ -1,6 +1,9 @@
 package com.dayos.app.ui.dashboard
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -82,27 +85,35 @@ fun DashboardScreen(
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Header: Date + Sync Pill
+        // Header: Personalized Greeting + Date + Sync Pill
         item {
+            val greeting = when (now.hour) {
+                in 5..11 -> "Good morning, Ankush"
+                in 12..16 -> "Good afternoon, Ankush"
+                else -> "Good evening, Ankush"
+            }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = todayLabel,
                         style = MaterialTheme.typography.labelMedium,
-                        color = c.textTertiary
+                        color = c.textTertiary,
+                        maxLines = 1
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = "Today",
-                        style = MaterialTheme.typography.displaySmall,
-                        color = c.textPrimary
+                        text = greeting,
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = c.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
-
+                Spacer(modifier = Modifier.width(8.dp))
                 DayosStatusChip(
                     label = when {
                         isSyncing -> "Syncing"
@@ -302,15 +313,65 @@ fun DashboardScreen(
 
         if (priorityTasks.isEmpty()) {
             item {
-                Text(
-                    text = "No pending tasks. Add tasks or goals to let DAYOS build your schedule.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = c.textSecondary,
-                    modifier = Modifier.padding(vertical = 8.dp)
+                DayosEmptyState(
+                    icon = Icons.Outlined.CheckCircleOutline,
+                    title = "All clear for today",
+                    subtitle = "Add tasks or link goals to let DAYOS prioritize your day."
                 )
             }
         } else {
-            items(priorityTasks, key = { it.id }) { task ->
+            // Visually prominent #1 Priority Task Spotlight
+            item(key = "top_${priorityTasks.first().id}") {
+                val top = priorityTasks.first()
+                DayosSurfaceContainer(elevated = true) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { vm.toggleTaskCompletion(top) }
+                            .padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .width(3.dp)
+                                .height(36.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(c.accent)
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "TOP PRIORITY",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = c.accent
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = top.title,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = c.textPrimary,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = "${formatDurationShort(top.estimatedMinutes)}  ·  ${top.category}" +
+                                    (top.dueDateIso?.let { "  ·  Due $it" } ?: ""),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = c.textTertiary
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Icon(
+                            imageVector = Icons.Outlined.RadioButtonUnchecked,
+                            contentDescription = "Complete top task",
+                            tint = c.accent,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                }
+            }
+
+            items(priorityTasks.drop(1), key = { it.id }) { task ->
                 DashboardTaskRow(
                     task = task,
                     onToggle = { vm.toggleTaskCompletion(task) }
@@ -335,27 +396,39 @@ fun DashboardScreen(
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     goals.take(3).forEach { goal ->
-                        val ratio = (goal.completedMinutesTotal.toFloat() /
+                        val targetRatio = (goal.completedMinutesTotal.toFloat() /
                             maxOf(1, goal.weeklyCommitmentMinutes).toFloat()).coerceIn(0f, 1f)
+                        val animatedRatio by animateFloatAsState(
+                            targetValue = targetRatio,
+                            animationSpec = tween(durationMillis = 350),
+                            label = "goal_progress"
+                        )
                         Column {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
                                     text = goal.name,
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = c.textPrimary
+                                    color = c.textPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
                                 )
+                                Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = "${formatDurationShort(goal.completedMinutesTotal)} / ${formatDurationShort(goal.weeklyCommitmentMinutes)} wk",
+                                    text = "${formatDurationShort(goal.completedMinutesTotal)} / ${formatDurationShort(goal.weeklyCommitmentMinutes)}",
                                     style = TabularTimeStyle,
-                                    color = c.textSecondary
+                                    color = c.textSecondary,
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
                             }
                             Spacer(modifier = Modifier.height(6.dp))
                             LinearProgressIndicator(
-                                progress = { ratio },
+                                progress = { animatedRatio },
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(3.dp)
@@ -431,18 +504,20 @@ private fun NowFocusSurface(
                     Button(
                         onClick = onComplete,
                         shape = RoundedCornerShape(8.dp),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                        modifier = Modifier.weight(1f)
                     ) {
                         Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Complete", style = MaterialTheme.typography.labelLarge)
+                        Text("Complete", style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)
                     }
                     OutlinedButton(
                         onClick = onCheckFreeTime,
                         shape = RoundedCornerShape(8.dp),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                        modifier = Modifier.weight(1f)
                     ) {
-                        Text("Use free time", style = MaterialTheme.typography.labelLarge, color = c.textPrimary)
+                        Text("Free Time", style = MaterialTheme.typography.labelLarge, color = c.textPrimary, maxLines = 1, softWrap = false)
                     }
                 }
             } else {
@@ -457,23 +532,25 @@ private fun NowFocusSurface(
                     style = MaterialTheme.typography.bodySmall,
                     color = c.textSecondary
                 )
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(14.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Button(
                         onClick = onGenerateSchedule,
                         shape = RoundedCornerShape(8.dp),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                        modifier = Modifier.weight(1f)
                     ) {
                         Icon(Icons.Outlined.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Plan Today", style = MaterialTheme.typography.labelLarge)
+                        Text("Plan Today", style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)
                     }
                     OutlinedButton(
                         onClick = onCheckFreeTime,
                         shape = RoundedCornerShape(8.dp),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                        modifier = Modifier.weight(1f)
                     ) {
-                        Text("Suggest Task", style = MaterialTheme.typography.labelLarge, color = c.textPrimary)
+                        Text("Suggest Task", style = MaterialTheme.typography.labelLarge, color = c.textPrimary, maxLines = 1, softWrap = false)
                     }
                 }
             }

@@ -101,39 +101,35 @@ fun SystemScreen(
         item {
             DayosSectionHeader(title = "Focus Timer")
             DayosSurfaceContainer(elevated = true) {
-                Column(modifier = Modifier.padding(16.dp)) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    val mins = remainingSeconds / 60
+                    val secs = remainingSeconds % 60
+                    val progress = if (totalSeconds > 0) (1f - remainingSeconds.toFloat() / totalSeconds.toFloat()).coerceIn(0f, 1f) else 0f
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        val mins = remainingSeconds / 60
-                        val secs = remainingSeconds % 60
                         Text(
                             text = "%02d:%02d".format(mins, secs),
-                            style = MaterialTheme.typography.displaySmall,
-                            color = if (timerRunning) c.accent else c.textPrimary
+                            style = MaterialTheme.typography.displayMedium,
+                            color = if (timerRunning) c.accent else c.textPrimary,
+                            maxLines = 1,
+                            softWrap = false
                         )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(
-                                onClick = { timerRunning = !timerRunning },
-                                shape = RoundedCornerShape(8.dp)
-                            ) {
-                                Text(if (timerRunning) "Pause" else "Start")
-                            }
-                            OutlinedButton(
-                                onClick = {
-                                    timerRunning = false
-                                    remainingSeconds = totalSeconds
-                                },
-                                shape = RoundedCornerShape(8.dp)
-                            ) {
-                                Text("Reset", color = c.textPrimary)
-                            }
-                        }
+                        DayosStatusChip(
+                            label = if (timerRunning) "Focusing" else "Ready",
+                            color = if (timerRunning) c.accent else c.textSecondary,
+                            backgroundColor = if (timerRunning) c.accentMuted else c.surfaceSubtle
+                        )
                     }
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LinearProgressIndicator(
+                        progress = { progress },
+                        modifier = Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)),
+                        color = c.accent,
+                        trackColor = c.surfaceSubtle
+                    )
+                    DayosScrollableChipRow {
                         listOf(25, 50, 90).forEach { m ->
                             FilterChip(
                                 selected = totalSeconds == m * 60,
@@ -142,8 +138,27 @@ fun SystemScreen(
                                     totalSeconds = m * 60
                                     remainingSeconds = m * 60
                                 },
-                                label = { Text("${m}m") }
+                                label = { Text("${m}m", maxLines = 1, softWrap = false) }
                             )
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                        Button(
+                            onClick = { timerRunning = !timerRunning },
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(if (timerRunning) "Pause" else "Start", maxLines = 1, softWrap = false)
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                timerRunning = false
+                                remainingSeconds = totalSeconds
+                            },
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Reset", color = c.textPrimary, maxLines = 1, softWrap = false)
                         }
                     }
                 }
@@ -273,12 +288,12 @@ fun SystemScreen(
         // Appearance Theme
         item {
             DayosSectionHeader(title = "Appearance")
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            DayosScrollableChipRow {
                 ThemeMode.entries.forEach { mode ->
                     FilterChip(
                         selected = settings.themeMode == mode,
                         onClick = { vm.setThemeMode(mode) },
-                        label = { Text(mode.name.lowercase().replaceFirstChar { it.uppercase() }) }
+                        label = { Text(mode.name.lowercase().replaceFirstChar { it.uppercase() }, maxLines = 1, softWrap = false) }
                     )
                 }
             }
