@@ -30,6 +30,7 @@ import com.dayos.app.ui.dashboard.DashboardScreen
 import com.dayos.app.ui.finance.FinanceScreen
 import com.dayos.app.ui.fitness.FitnessScreen
 import com.dayos.app.ui.goals.GoalsScreen
+import com.dayos.app.ui.insights.InsightsScreen
 import com.dayos.app.ui.knowledge.KnowledgeScreen
 import com.dayos.app.ui.organizer.FileOrganizerScreen
 import com.dayos.app.ui.schedule.ScheduleScreen
@@ -48,7 +49,7 @@ private enum class DayosTab(val label: String, val icon: ImageVector) {
 }
 
 private enum class SystemModuleRoute {
-    HUB, ORGANIZER, KNOWLEDGE, FINANCE, FITNESS, ALARMS
+    HUB, INSIGHTS, ORGANIZER, KNOWLEDGE, FINANCE, FITNESS, ALARMS
 }
 
 class MainActivity : ComponentActivity() {
@@ -194,12 +195,14 @@ private fun DayosRootShell(vm: DayosViewModel) {
                 DayosTab.SYSTEM -> when (systemRoute) {
                     SystemModuleRoute.HUB -> SystemScreen(
                         vm = vm,
+                        onOpenInsights = { systemRoute = SystemModuleRoute.INSIGHTS },
                         onOpenOrganizer = { systemRoute = SystemModuleRoute.ORGANIZER },
                         onOpenKnowledge = { systemRoute = SystemModuleRoute.KNOWLEDGE },
                         onOpenFinance = { systemRoute = SystemModuleRoute.FINANCE },
                         onOpenFitness = { systemRoute = SystemModuleRoute.FITNESS },
                         onOpenAlarms = { systemRoute = SystemModuleRoute.ALARMS }
                     )
+                    SystemModuleRoute.INSIGHTS -> InsightsScreen(vm = vm, onBack = { systemRoute = SystemModuleRoute.HUB })
                     SystemModuleRoute.ORGANIZER -> FileOrganizerScreen(vm = vm, onBack = { systemRoute = SystemModuleRoute.HUB })
                     SystemModuleRoute.KNOWLEDGE -> KnowledgeScreen(vm = vm, onBack = { systemRoute = SystemModuleRoute.HUB })
                     SystemModuleRoute.FINANCE -> FinanceScreen(vm = vm, onBack = { systemRoute = SystemModuleRoute.HUB })

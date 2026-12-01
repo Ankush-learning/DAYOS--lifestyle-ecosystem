@@ -8,11 +8,18 @@ import com.dayos.app.DayosApplication
 import com.dayos.app.data.local.DayosUserSettings
 import com.dayos.app.data.local.ThemeMode
 import com.dayos.app.data.local.entity.*
+import com.dayos.app.domain.toDomain
 import com.dayos.app.organizer.FileCategorizer
 import com.dayos.app.organizer.FileImportResult
 import com.dayos.app.organizer.IncomingFileItem
 import com.dayos.app.sync.CalendarSyncResult
+import com.dayos.scheduling.engine.GoalPaceInput
+import com.dayos.scheduling.engine.IntelligenceReport
+import com.dayos.scheduling.engine.WorkloadBalancer
 import com.dayos.scheduling.model.FreeSlotRecommendation
+import com.dayos.scheduling.model.ItemKind
+import com.dayos.scheduling.model.PriorityLevel
+import com.dayos.scheduling.model.SchedulableItem
 import com.dayos.scheduling.model.SchedulePlan
 import com.dayos.scheduling.model.SchedulingMode
 import kotlinx.coroutines.flow.Flow
@@ -20,9 +27,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
 
 class DayosViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -533,5 +543,62 @@ class DayosViewModel(application: Application) : AndroidViewModel(application) {
 
     fun deleteFileRule(id: String) = viewModelScope.launch {
         db.fileOrganizerDao().deleteRule(id)
+    }
+
+    // ==================== PHASE 5: INTELLIGENCE, ANALYTICS & BACKUP ====================
+    private val workloadBalancer = WorkloadBalancer()
+
+    val allHabitLogs: StateFlow<List<HabitLogEntity>> = db.habitDao()
+        .observeAllLogs()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val intelligenceReport: StateFlow<IntelligenceReport> = combine(
+        todayBlocks,
+        activeTasks,
+        activeGoals,
+        settings
+    ) { blocks, tasks, goals, userSettings ->
+        val domainBlocks = blocks.map { it.toDomain() }
+        val schedulableTasks = tasks.map { t ->
+            val due = t.dueDateIso?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+            SchedulableItem(
+                id = t.id,
+                title = t.title,
+                kind = runCatching { ItemKind.valueOf(t.kind) }.getOrDefault(ItemKind.FLEXIBLE_TASK),
+                estimatedMinutes = t.estimatedMinutes,
+                priority = runCatching { PriorityLevel.valueOf(t.priority) }.getOrDefault(PriorityLevel.MEDIUM),
+                goalId = t.goalId,
+                deadline = due?.let { LocalDateTime.of(it, LocalTime.of(21, 0)) },
+                category = t.category
+            )
+        }
+        val goalPaces = goals.map { g ->
+            GoalPaceInput(
+                goalId = g.id,
+                goalName = g.name,
+                weeklyTargetMinutes = g.weeklyCommitmentMinutes,
+                loggedMinutesThisWeek = g.completedMinutesTotal
+            )
+        }
+        workloadBalancer.analyze(
+            today = LocalDate.now(),
+            now = LocalDateTime.now(),
+            todayBlocks = domainBlocks,
+            pendingItems = schedulableTasks,
+            goalPaces = goalPaces,
+            preferences = userSettings.toSchedulingPreferences()
+        )
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5000),
+        IntelligenceReport(emptyList(), emptyList(), 80)
+    )
+
+    fun exportBackup(uri: Uri) = viewModelScope.launch {
+        val result = app.dataExportManager.exportBackupToUri(uri)
+        _statusBanner.value = result.fold(
+            onSuccess = { count -> "Exported $count records to JSON backup." },
+            onFailure = { err -> "Backup failed: ${err.message}" }
+        )
     }
 }

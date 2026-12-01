@@ -4,6 +4,7 @@ import android.app.Application
 import com.dayos.app.alarm.AlarmScheduler
 import com.dayos.app.data.local.DayosDatabase
 import com.dayos.app.data.local.UserPreferencesStore
+import com.dayos.app.domain.DataExportManager
 import com.dayos.app.domain.DayosCoordinator
 import com.dayos.app.notifications.DayosNotificationChannels
 import com.dayos.app.notifications.NotificationEngine
@@ -36,6 +37,8 @@ class DayosApplication : Application() {
         private set
     lateinit var alarmScheduler: AlarmScheduler
         private set
+    lateinit var dataExportManager: DataExportManager
+        private set
 
     override fun onCreate() {
         super.onCreate()
@@ -50,6 +53,7 @@ class DayosApplication : Application() {
         calendarSyncEngine = GoogleCalendarSyncEngine(oauthManager, database.calendarDao())
         obsidianVaultManager = ObsidianVaultManager(this, database.fileOrganizerDao())
         alarmScheduler = AlarmScheduler(this)
+        dataExportManager = DataExportManager(this, database)
         coordinator = DayosCoordinator(
             db = database,
             prefs = preferencesStore,

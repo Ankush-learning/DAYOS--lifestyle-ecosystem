@@ -26,6 +26,7 @@ import kotlinx.coroutines.delay
 @Composable
 fun SystemScreen(
     vm: DayosViewModel,
+    onOpenInsights: () -> Unit,
     onOpenOrganizer: () -> Unit,
     onOpenKnowledge: () -> Unit,
     onOpenFinance: () -> Unit,
@@ -81,6 +82,8 @@ fun SystemScreen(
             DayosSectionHeader(title = "Modules")
             DayosSurfaceContainer {
                 Column {
+                    ModuleNavRow("Intelligence & Insights", "Workload balance · Habit heatmaps · Export", Icons.Outlined.Insights, onOpenInsights)
+                    DayosHairline()
                     ModuleNavRow("File Organizer & Obsidian", "SAF vault · Copy-only · Smart rules", Icons.Outlined.FolderOpen, onOpenOrganizer)
                     DayosHairline()
                     ModuleNavRow("Knowledge Vault", "Markdown notes · [[Backlinks]] · Daily note", Icons.Outlined.Description, onOpenKnowledge)
