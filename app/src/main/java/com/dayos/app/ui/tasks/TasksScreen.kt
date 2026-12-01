@@ -258,22 +258,22 @@ private fun QuickAddTaskDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
                 Text("Priority", style = MaterialTheme.typography.labelMedium)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                DayosScrollableChipRow {
                     listOf("CRITICAL", "HIGH", "MEDIUM", "LOW").forEach { p ->
                         FilterChip(
                             selected = priority == p,
                             onClick = { priority = p },
-                            label = { Text(p.take(3)) }
+                            label = { Text(p.lowercase().replaceFirstChar { it.uppercase() }, maxLines = 1, softWrap = false) }
                         )
                     }
                 }
                 Text("Estimated duration", style = MaterialTheme.typography.labelMedium)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                DayosScrollableChipRow {
                     listOf(30, 45, 60, 90).forEach { m ->
                         FilterChip(
                             selected = duration == m,
                             onClick = { duration = m },
-                            label = { Text(formatDurationShort(m)) }
+                            label = { Text(formatDurationShort(m), maxLines = 1, softWrap = false) }
                         )
                     }
                 }
@@ -287,12 +287,12 @@ private fun QuickAddTaskDialog(
                 }
                 if (goals.isNotEmpty()) {
                     Text("Link to goal", style = MaterialTheme.typography.labelMedium)
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        goals.take(3).forEach { g ->
+                    DayosScrollableChipRow {
+                        goals.forEach { g ->
                             FilterChip(
                                 selected = selectedGoalId == g.id,
                                 onClick = { selectedGoalId = if (selectedGoalId == g.id) null else g.id },
-                                label = { Text(g.name.take(14)) }
+                                label = { Text(g.name, maxLines = 1, softWrap = false) }
                             )
                         }
                     }

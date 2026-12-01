@@ -171,19 +171,19 @@ fun AlarmScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = c.textSecondary
                         )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        DayosScrollableChipRow {
                             Button(
                                 onClick = { mediaPicker.launch(arrayOf("video/*", "audio/*")) },
                                 shape = RoundedCornerShape(8.dp)
                             ) {
-                                Text("Pick Sound / Video")
+                                Text("Pick Sound / Video", maxLines = 1, softWrap = false)
                             }
                             if (settings.alarmMediaUri != null) {
                                 OutlinedButton(
                                     onClick = { vm.setCustomAlarmMedia(null) },
                                     shape = RoundedCornerShape(8.dp)
                                 ) {
-                                    Text("Default Video", color = c.textPrimary)
+                                    Text("Default Video", color = c.textPrimary, maxLines = 1, softWrap = false)
                                 }
                             }
                         }
@@ -329,20 +329,33 @@ private fun CreateAlarmDialog(
                     )
                 }
                 Text("Puzzle Type", style = MaterialTheme.typography.labelMedium)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                DayosScrollableChipRow {
                     listOf("ARITHMETIC", "PATTERN", "MEMORY").forEach { t ->
-                        FilterChip(selected = puzzleType == t, onClick = { puzzleType = t }, label = { Text(t.take(5)) })
+                        FilterChip(
+                            selected = puzzleType == t,
+                            onClick = { puzzleType = t },
+                            label = { Text(t.lowercase().replaceFirstChar { it.uppercase() }, maxLines = 1, softWrap = false) }
+                        )
                     }
                 }
                 Text("Difficulty", style = MaterialTheme.typography.labelMedium)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                DayosScrollableChipRow {
                     listOf("EASY", "MEDIUM", "HARD").forEach { d ->
-                        FilterChip(selected = difficulty == d, onClick = { difficulty = d }, label = { Text(d) })
+                        FilterChip(
+                            selected = difficulty == d,
+                            onClick = { difficulty = d },
+                            label = { Text(d.lowercase().replaceFirstChar { it.uppercase() }, maxLines = 1, softWrap = false) }
+                        )
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Puzzle Count", style = MaterialTheme.typography.labelMedium)
+                DayosScrollableChipRow {
                     listOf(1, 2, 3).forEach { n ->
-                        FilterChip(selected = count == n, onClick = { count = n }, label = { Text("$n puzzle(s)") })
+                        FilterChip(
+                            selected = count == n,
+                            onClick = { count = n },
+                            label = { Text("$n puzzle${if (n > 1) "s" else ""}", maxLines = 1, softWrap = false) }
+                        )
                     }
                 }
             }

@@ -123,7 +123,9 @@ fun ScheduleScreen(vm: DayosViewModel) {
                         Text(
                             text = d.dayOfWeek.name.take(3),
                             style = MaterialTheme.typography.labelMedium,
-                            color = if (isSelected) c.accent else c.textTertiary
+                            color = if (isSelected) c.accent else c.textTertiary,
+                            maxLines = 1,
+                            softWrap = false
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
@@ -133,7 +135,9 @@ fun ScheduleScreen(vm: DayosViewModel) {
                                 isSelected -> c.accent
                                 isToday -> c.textPrimary
                                 else -> c.textSecondary
-                            }
+                            },
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                 }
@@ -404,32 +408,36 @@ private fun AddScheduleBlockDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Start Time", style = MaterialTheme.typography.labelMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = startHour,
                         onValueChange = { startHour = it.filter(Char::isDigit).take(2) },
-                        label = { Text("Start Hr") },
+                        label = { Text("Hour (0-23)") },
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
                     OutlinedTextField(
                         value = startMin,
                         onValueChange = { startMin = it.filter(Char::isDigit).take(2) },
-                        label = { Text("Min") },
+                        label = { Text("Min (0-59)") },
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
+                }
+                Text("End Time", style = MaterialTheme.typography.labelMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = endHour,
                         onValueChange = { endHour = it.filter(Char::isDigit).take(2) },
-                        label = { Text("End Hr") },
+                        label = { Text("Hour (0-23)") },
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
                     OutlinedTextField(
                         value = endMin,
                         onValueChange = { endMin = it.filter(Char::isDigit).take(2) },
-                        label = { Text("Min") },
+                        label = { Text("Min (0-59)") },
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
@@ -524,32 +532,36 @@ private fun EditScheduleBlockDialog(
                             )
                         }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Start Time", style = MaterialTheme.typography.labelMedium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(
                             value = startHour,
                             onValueChange = { startHour = it.filter(Char::isDigit).take(2) },
-                            label = { Text("Start Hr") },
+                            label = { Text("Hour (0-23)") },
                             singleLine = true,
                             modifier = Modifier.weight(1f)
                         )
                         OutlinedTextField(
                             value = startMin,
                             onValueChange = { startMin = it.filter(Char::isDigit).take(2) },
-                            label = { Text("Min") },
+                            label = { Text("Min (0-59)") },
                             singleLine = true,
                             modifier = Modifier.weight(1f)
                         )
+                    }
+                    Text("End Time", style = MaterialTheme.typography.labelMedium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(
                             value = endHour,
                             onValueChange = { endHour = it.filter(Char::isDigit).take(2) },
-                            label = { Text("End Hr") },
+                            label = { Text("Hour (0-23)") },
                             singleLine = true,
                             modifier = Modifier.weight(1f)
                         )
                         OutlinedTextField(
                             value = endMin,
                             onValueChange = { endMin = it.filter(Char::isDigit).take(2) },
-                            label = { Text("Min") },
+                            label = { Text("Min (0-59)") },
                             singleLine = true,
                             modifier = Modifier.weight(1f)
                         )

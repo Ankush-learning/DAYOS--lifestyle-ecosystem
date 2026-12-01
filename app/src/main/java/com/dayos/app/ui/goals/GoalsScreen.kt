@@ -263,12 +263,12 @@ private fun CreateGoalDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
                 Text("Priority", style = MaterialTheme.typography.labelMedium)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                DayosScrollableChipRow {
                     listOf("CRITICAL", "HIGH", "MEDIUM", "LOW").forEach { p ->
                         FilterChip(
                             selected = priority == p,
                             onClick = { priority = p },
-                            label = { Text(p.take(3)) }
+                            label = { Text(p.lowercase().replaceFirstChar { it.uppercase() }, maxLines = 1, softWrap = false) }
                         )
                     }
                 }

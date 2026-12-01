@@ -123,14 +123,14 @@ fun FileOrganizerScreen(
                         }
                     }
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    DayosScrollableChipRow {
                         Button(
                             onClick = { vaultPicker.launch(null) },
                             shape = RoundedCornerShape(8.dp)
                         ) {
                             Icon(Icons.Outlined.FolderOpen, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text(if (vaultConnected) "Change Vault" else "Connect Vault")
+                            Text(if (vaultConnected) "Change Vault" else "Connect Vault", maxLines = 1, softWrap = false)
                         }
                         OutlinedButton(
                             onClick = {
@@ -149,7 +149,7 @@ fun FileOrganizerScreen(
                         ) {
                             Icon(Icons.Outlined.UploadFile, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Pick Files", color = c.textPrimary)
+                            Text("Pick Files", color = c.textPrimary, maxLines = 1, softWrap = false)
                         }
                     }
                 }
@@ -171,14 +171,14 @@ fun FileOrganizerScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = c.textSecondary
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    DayosScrollableChipRow {
                         OutlinedButton(
                             onClick = { sourceFolderPicker.launch(null) },
                             shape = RoundedCornerShape(8.dp)
                         ) {
                             Icon(Icons.Outlined.CreateNewFolder, contentDescription = null, modifier = Modifier.size(16.dp), tint = c.textPrimary)
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text(if (sourceConnected) "Change Source" else "Link Source Folder", color = c.textPrimary)
+                            Text(if (sourceConnected) "Change Source" else "Link Source Folder", color = c.textPrimary, maxLines = 1, softWrap = false)
                         }
                         if (sourceConnected) {
                             FilledTonalButton(
@@ -187,7 +187,7 @@ fun FileOrganizerScreen(
                             ) {
                                 Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Scan Now")
+                                Text("Scan Now", maxLines = 1, softWrap = false)
                             }
                         }
                     }

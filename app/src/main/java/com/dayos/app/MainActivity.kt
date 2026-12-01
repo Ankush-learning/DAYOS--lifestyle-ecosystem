@@ -10,6 +10,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
@@ -235,32 +237,38 @@ private fun DayosRootShell(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            when (currentTab) {
-                DayosTab.TODAY -> DashboardScreen(
-                    vm = vm,
-                    onOpenSchedule = { currentTab = DayosTab.SCHEDULE },
-                    onOpenTasks = { currentTab = DayosTab.TASKS },
-                    onOpenGoals = { currentTab = DayosTab.GOALS }
-                )
-                DayosTab.SCHEDULE -> ScheduleScreen(vm = vm)
-                DayosTab.TASKS -> TasksScreen(vm = vm)
-                DayosTab.GOALS -> GoalsScreen(vm = vm)
-                DayosTab.SYSTEM -> when (systemRoute) {
-                    SystemModuleRoute.HUB -> SystemScreen(
+            Crossfade(
+                targetState = currentTab to systemRoute,
+                animationSpec = tween(durationMillis = 180),
+                label = "dayos_screen_transition"
+            ) { (tab, route) ->
+                when (tab) {
+                    DayosTab.TODAY -> DashboardScreen(
                         vm = vm,
-                        onOpenInsights = { systemRoute = SystemModuleRoute.INSIGHTS },
-                        onOpenOrganizer = { systemRoute = SystemModuleRoute.ORGANIZER },
-                        onOpenKnowledge = { systemRoute = SystemModuleRoute.KNOWLEDGE },
-                        onOpenFinance = { systemRoute = SystemModuleRoute.FINANCE },
-                        onOpenFitness = { systemRoute = SystemModuleRoute.FITNESS },
-                        onOpenAlarms = { systemRoute = SystemModuleRoute.ALARMS }
+                        onOpenSchedule = { currentTab = DayosTab.SCHEDULE },
+                        onOpenTasks = { currentTab = DayosTab.TASKS },
+                        onOpenGoals = { currentTab = DayosTab.GOALS }
                     )
-                    SystemModuleRoute.INSIGHTS -> InsightsScreen(vm = vm, onBack = { systemRoute = SystemModuleRoute.HUB })
-                    SystemModuleRoute.ORGANIZER -> FileOrganizerScreen(vm = vm, onBack = { systemRoute = SystemModuleRoute.HUB })
-                    SystemModuleRoute.KNOWLEDGE -> KnowledgeScreen(vm = vm, onBack = { systemRoute = SystemModuleRoute.HUB })
-                    SystemModuleRoute.FINANCE -> FinanceScreen(vm = vm, onBack = { systemRoute = SystemModuleRoute.HUB })
-                    SystemModuleRoute.FITNESS -> FitnessScreen(vm = vm, onBack = { systemRoute = SystemModuleRoute.HUB })
-                    SystemModuleRoute.ALARMS -> AlarmScreen(vm = vm, onBack = { systemRoute = SystemModuleRoute.HUB })
+                    DayosTab.SCHEDULE -> ScheduleScreen(vm = vm)
+                    DayosTab.TASKS -> TasksScreen(vm = vm)
+                    DayosTab.GOALS -> GoalsScreen(vm = vm)
+                    DayosTab.SYSTEM -> when (route) {
+                        SystemModuleRoute.HUB -> SystemScreen(
+                            vm = vm,
+                            onOpenInsights = { systemRoute = SystemModuleRoute.INSIGHTS },
+                            onOpenOrganizer = { systemRoute = SystemModuleRoute.ORGANIZER },
+                            onOpenKnowledge = { systemRoute = SystemModuleRoute.KNOWLEDGE },
+                            onOpenFinance = { systemRoute = SystemModuleRoute.FINANCE },
+                            onOpenFitness = { systemRoute = SystemModuleRoute.FITNESS },
+                            onOpenAlarms = { systemRoute = SystemModuleRoute.ALARMS }
+                        )
+                        SystemModuleRoute.INSIGHTS -> InsightsScreen(vm = vm, onBack = { systemRoute = SystemModuleRoute.HUB })
+                        SystemModuleRoute.ORGANIZER -> FileOrganizerScreen(vm = vm, onBack = { systemRoute = SystemModuleRoute.HUB })
+                        SystemModuleRoute.KNOWLEDGE -> KnowledgeScreen(vm = vm, onBack = { systemRoute = SystemModuleRoute.HUB })
+                        SystemModuleRoute.FINANCE -> FinanceScreen(vm = vm, onBack = { systemRoute = SystemModuleRoute.HUB })
+                        SystemModuleRoute.FITNESS -> FitnessScreen(vm = vm, onBack = { systemRoute = SystemModuleRoute.HUB })
+                        SystemModuleRoute.ALARMS -> AlarmScreen(vm = vm, onBack = { systemRoute = SystemModuleRoute.HUB })
+                    }
                 }
             }
         }

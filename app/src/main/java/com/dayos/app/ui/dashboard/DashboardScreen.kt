@@ -550,12 +550,12 @@ private fun FreeTimeDialog(
                     text = "How much free time do you have starting around ${formatMinuteOfDay(defaultStartMinute)}?",
                     style = MaterialTheme.typography.bodyMedium
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                DayosScrollableChipRow {
                     listOf(30, 45, 60, 90, 120).forEach { mins ->
                         FilterChip(
                             selected = duration == mins,
                             onClick = { duration = mins },
-                            label = { Text(formatDurationShort(mins)) }
+                            label = { Text(formatDurationShort(mins), maxLines = 1, softWrap = false) }
                         )
                     }
                 }

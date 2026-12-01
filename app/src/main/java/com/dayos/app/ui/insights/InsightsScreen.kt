@@ -124,14 +124,12 @@ fun InsightsScreen(
 
             DayosSurfaceContainer {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        DayosStatusChip(
-                            label = insight.severity.name,
-                            color = accentColor,
-                            backgroundColor = mutedBg
-                        )
-                        Text(insight.title, style = MaterialTheme.typography.titleSmall, color = c.textPrimary)
-                    }
+                    DayosStatusChip(
+                        label = insight.severity.name,
+                        color = accentColor,
+                        backgroundColor = mutedBg
+                    )
+                    Text(insight.title, style = MaterialTheme.typography.titleSmall, color = c.textPrimary)
                     Text(insight.detail, style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
                     Text(insight.actionableHint, style = MaterialTheme.typography.bodySmall, color = c.accent)
                 }

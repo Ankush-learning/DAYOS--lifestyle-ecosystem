@@ -230,20 +230,20 @@ fun SystemScreen(
                         }
                     }
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    DayosScrollableChipRow {
                         if (vm.oauthManager.isSignedIn()) {
                             Button(
                                 onClick = { vm.syncCalendarNow() },
                                 enabled = !isSyncing,
                                 shape = RoundedCornerShape(8.dp)
                             ) {
-                                Text(if (isSyncing) "Syncing..." else "Sync Now")
+                                Text(if (isSyncing) "Syncing..." else "Sync Now", maxLines = 1, softWrap = false)
                             }
                             OutlinedButton(
                                 onClick = { vm.oauthManager.signOut() },
                                 shape = RoundedCornerShape(8.dp)
                             ) {
-                                Text("Disconnect", color = c.danger)
+                                Text("Disconnect", color = c.danger, maxLines = 1, softWrap = false)
                             }
                         } else {
                             Button(
@@ -256,13 +256,13 @@ fun SystemScreen(
                                 },
                                 shape = RoundedCornerShape(8.dp)
                             ) {
-                                Text("Connect Google Calendar")
+                                Text("Connect Calendar", maxLines = 1, softWrap = false)
                             }
                             OutlinedButton(
                                 onClick = { showOAuthClientDialog = true },
                                 shape = RoundedCornerShape(8.dp)
                             ) {
-                                Text("Client ID", color = c.textPrimary)
+                                Text("Client ID", color = c.textPrimary, maxLines = 1, softWrap = false)
                             }
                         }
                     }
