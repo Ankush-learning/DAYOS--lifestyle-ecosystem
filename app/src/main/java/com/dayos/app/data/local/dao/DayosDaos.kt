@@ -23,6 +23,12 @@ interface GoalDao {
     @Query("UPDATE goals SET completedMinutesTotal = MAX(0, completedMinutesTotal + :deltaMinutes) WHERE id = :goalId")
     suspend fun addProgressMinutes(goalId: String, deltaMinutes: Int)
 
+    @Query("UPDATE goals SET completedMinutesTotal = :minutes WHERE id = :goalId")
+    suspend fun setProgressMinutes(goalId: String, minutes: Int)
+
+    @Query("SELECT * FROM goals WHERE isArchived = 0")
+    suspend fun getActiveGoalsList(): List<GoalEntity>
+
     @Query("SELECT * FROM goal_allocations WHERE goalId = :goalId")
     fun observeAllocations(goalId: String): Flow<List<GoalAllocationEntity>>
 
@@ -52,6 +58,9 @@ interface TaskDao {
 
     @Query("SELECT * FROM tasks WHERE isCompleted = 0")
     suspend fun getActiveTasks(): List<TaskEntity>
+
+    @Query("SELECT * FROM tasks WHERE isCompleted = 1")
+    suspend fun getCompletedTasksList(): List<TaskEntity>
 
     @Query("SELECT * FROM tasks WHERE id = :id")
     suspend fun getById(id: String): TaskEntity?
@@ -194,6 +203,12 @@ interface FocusDao {
     @Query("SELECT * FROM focus_sessions WHERE dateIso = :dateIso ORDER BY startedAtEpochMs DESC")
     fun observeSessionsForDate(dateIso: String): Flow<List<FocusSessionEntity>>
 
+    @Query("SELECT * FROM focus_sessions ORDER BY startedAtEpochMs DESC")
+    fun observeAllSessions(): Flow<List<FocusSessionEntity>>
+
+    @Query("SELECT * FROM focus_sessions")
+    suspend fun getAllSessionsList(): List<FocusSessionEntity>
+
     @Query("SELECT COALESCE(SUM(actualMinutes), 0) FROM focus_sessions WHERE dateIso = :dateIso")
     fun observeDailyFocusMinutes(dateIso: String): Flow<Int>
 
@@ -223,6 +238,9 @@ interface FinanceDao {
 interface FitnessDao {
     @Query("SELECT * FROM workouts ORDER BY dateIso DESC, createdAtEpochMs DESC")
     fun observeWorkouts(): Flow<List<WorkoutEntity>>
+
+    @Query("SELECT * FROM workouts WHERE completed = 1")
+    suspend fun getCompletedWorkoutsList(): List<WorkoutEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertWorkout(workout: WorkoutEntity)

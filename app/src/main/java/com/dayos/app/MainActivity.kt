@@ -39,6 +39,7 @@ import com.dayos.app.ui.insights.InsightsScreen
 import com.dayos.app.ui.knowledge.KnowledgeScreen
 import com.dayos.app.ui.organizer.FileOrganizerScreen
 import com.dayos.app.ui.schedule.ScheduleScreen
+import com.dayos.app.ui.stats.ProgressDashboardScreen
 import com.dayos.app.ui.system.SystemScreen
 import com.dayos.app.ui.tasks.TasksScreen
 import com.dayos.app.ui.theme.DayosHairline
@@ -49,7 +50,7 @@ private enum class DayosTab(val label: String, val icon: ImageVector) {
     TODAY("Today", Icons.Outlined.Today),
     SCHEDULE("Schedule", Icons.Outlined.Schedule),
     TASKS("Tasks", Icons.Outlined.CheckCircle),
-    GOALS("Goals", Icons.Outlined.Flag),
+    STATS("Stats", Icons.Outlined.BarChart),
     SYSTEM("System", Icons.Outlined.Tune)
 }
 
@@ -166,6 +167,7 @@ private fun DayosRootShell(
 ) {
     val c = DayosTheme.colors
     var currentTab by remember { mutableStateOf(DayosTab.TODAY) }
+    var openStatsOnGoals by remember { mutableStateOf(false) }
     var systemRoute by remember { mutableStateOf(SystemModuleRoute.HUB) }
     val banner by vm.statusBanner.collectAsState()
     val snackbarEvent by vm.snackbarEvent.collectAsState()
@@ -217,6 +219,7 @@ private fun DayosRootShell(
                             selected = selected,
                             onClick = {
                                 currentTab = tab
+                                if (tab == DayosTab.STATS) openStatsOnGoals = false
                                 if (tab == DayosTab.SYSTEM) systemRoute = SystemModuleRoute.HUB
                             },
                             icon = {
@@ -262,11 +265,14 @@ private fun DayosRootShell(
                         vm = vm,
                         onOpenSchedule = { currentTab = DayosTab.SCHEDULE },
                         onOpenTasks = { currentTab = DayosTab.TASKS },
-                        onOpenGoals = { currentTab = DayosTab.GOALS }
+                        onOpenGoals = {
+                            openStatsOnGoals = true
+                            currentTab = DayosTab.STATS
+                        }
                     )
                     DayosTab.SCHEDULE -> ScheduleScreen(vm = vm)
                     DayosTab.TASKS -> TasksScreen(vm = vm)
-                    DayosTab.GOALS -> GoalsScreen(vm = vm)
+                    DayosTab.STATS -> ProgressDashboardScreen(vm = vm, initialShowGoals = openStatsOnGoals)
                     DayosTab.SYSTEM -> when (route) {
                         SystemModuleRoute.HUB -> SystemScreen(
                             vm = vm,

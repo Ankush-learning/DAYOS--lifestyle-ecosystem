@@ -102,6 +102,37 @@ class DayosViewModel(application: Application) : AndroidViewModel(application) {
         .observeDailyFocusMinutes(todayIso)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 
+    val allFocusSessions: StateFlow<List<FocusSessionEntity>> = db.focusDao()
+        .observeAllSessions()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    init {
+        recalculateGoalProgressFromRealData()
+    }
+
+    /**
+     * Recomputes every goal's completedMinutesTotal strictly from real completed tasks,
+     * logged focus sessions, and completed workouts — eliminating any stale/ghost minutes.
+     */
+    fun recalculateGoalProgressFromRealData() = viewModelScope.launch {
+        val goals = db.goalDao().getActiveGoalsList()
+        val doneTasks = db.taskDao().getCompletedTasksList()
+        val sessions = db.focusDao().getAllSessionsList()
+        val doneWorkouts = db.fitnessDao().getCompletedWorkoutsList()
+
+        for (goal in goals) {
+            val taskMins = doneTasks.filter { it.goalId == goal.id }.sumOf {
+                if (it.actualMinutesSpent > 0) it.actualMinutesSpent else it.estimatedMinutes
+            }
+            val focusMins = sessions.filter { it.goalId == goal.id }.sumOf { it.actualMinutes }
+            val workoutMins = doneWorkouts.filter { it.linkedGoalId == goal.id }.sumOf { maxOf(30, it.durationMinutes) }
+            val exactTotal = taskMins + focusMins + workoutMins
+            if (goal.completedMinutesTotal != exactTotal) {
+                db.goalDao().setProgressMinutes(goal.id, exactTotal)
+            }
+        }
+    }
+
     val syncState: StateFlow<SyncStateEntity?> = db.calendarDao()
         .observeSyncState()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
