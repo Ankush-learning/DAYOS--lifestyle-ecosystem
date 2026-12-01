@@ -6,30 +6,63 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
-val DayosFontFamily = FontFamily.SansSerif
-val DayosMonoFamily = FontFamily.Monospace
+/**
+ * Unified single-family typography system for DAYOS.
+ * Uses one consistent sans-serif family across every text slot (including timestamps and metrics,
+ * which use OpenType tabular numerals "tnum" instead of a clashing monospace typeface).
+ */
+val DayosFontFamily: FontFamily = FontFamily.SansSerif
 
 val DayosTypography = Typography(
+    displayLarge = TextStyle(
+        fontFamily = DayosFontFamily,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 32.sp,
+        lineHeight = 38.sp,
+        letterSpacing = (-0.6).sp
+    ),
+    displayMedium = TextStyle(
+        fontFamily = DayosFontFamily,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 28.sp,
+        lineHeight = 34.sp,
+        letterSpacing = (-0.5).sp
+    ),
     displaySmall = TextStyle(
         fontFamily = DayosFontFamily,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 26.sp,
-        lineHeight = 32.sp,
-        letterSpacing = (-0.5).sp
+        fontSize = 24.sp,
+        lineHeight = 30.sp,
+        letterSpacing = (-0.4).sp,
+        fontFeatureSettings = "tnum"
+    ),
+    headlineLarge = TextStyle(
+        fontFamily = DayosFontFamily,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 22.sp,
+        lineHeight = 28.sp,
+        letterSpacing = (-0.3).sp
     ),
     headlineMedium = TextStyle(
         fontFamily = DayosFontFamily,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 21.sp,
+        fontSize = 20.sp,
         lineHeight = 26.sp,
-        letterSpacing = (-0.3).sp
+        letterSpacing = (-0.25).sp
     ),
     headlineSmall = TextStyle(
         fontFamily = DayosFontFamily,
         fontWeight = FontWeight.Medium,
-        fontSize = 18.sp,
-        lineHeight = 24.sp,
-        letterSpacing = (-0.2).sp
+        fontSize = 17.sp,
+        lineHeight = 23.sp,
+        letterSpacing = (-0.15).sp
+    ),
+    titleLarge = TextStyle(
+        fontFamily = DayosFontFamily,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 17.sp,
+        lineHeight = 22.sp,
+        letterSpacing = (-0.15).sp
     ),
     titleMedium = TextStyle(
         fontFamily = DayosFontFamily,
@@ -41,7 +74,7 @@ val DayosTypography = Typography(
     titleSmall = TextStyle(
         fontFamily = DayosFontFamily,
         fontWeight = FontWeight.Medium,
-        fontSize = 13.sp,
+        fontSize = 13.5.sp,
         lineHeight = 18.sp,
         letterSpacing = 0.sp
     ),
@@ -49,25 +82,28 @@ val DayosTypography = Typography(
         fontFamily = DayosFontFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 15.sp,
-        lineHeight = 22.sp
+        lineHeight = 21.sp,
+        letterSpacing = 0.sp
     ),
     bodyMedium = TextStyle(
         fontFamily = DayosFontFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 14.sp,
-        lineHeight = 20.sp
+        lineHeight = 20.sp,
+        letterSpacing = 0.sp
     ),
     bodySmall = TextStyle(
         fontFamily = DayosFontFamily,
         fontWeight = FontWeight.Normal,
-        fontSize = 12.sp,
-        lineHeight = 16.sp
+        fontSize = 12.5.sp,
+        lineHeight = 17.sp,
+        letterSpacing = 0.1.sp
     ),
     labelLarge = TextStyle(
         fontFamily = DayosFontFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 13.sp,
-        lineHeight = 16.sp,
+        lineHeight = 18.sp,
         letterSpacing = 0.1.sp
     ),
     labelMedium = TextStyle(
@@ -78,7 +114,7 @@ val DayosTypography = Typography(
         letterSpacing = 0.4.sp
     ),
     labelSmall = TextStyle(
-        fontFamily = DayosMonoFamily,
+        fontFamily = DayosFontFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 11.sp,
         lineHeight = 14.sp,
@@ -87,10 +123,15 @@ val DayosTypography = Typography(
     )
 )
 
+/**
+ * Tabular-numeral style using the exact same DayosFontFamily so times, durations,
+ * and counters align cleanly without clashing with prose typography.
+ */
 val TabularTimeStyle = TextStyle(
-    fontFamily = DayosMonoFamily,
+    fontFamily = DayosFontFamily,
     fontWeight = FontWeight.Medium,
-    fontSize = 12.sp,
-    lineHeight = 16.sp,
+    fontSize = 12.5.sp,
+    lineHeight = 17.sp,
+    letterSpacing = 0.1.sp,
     fontFeatureSettings = "tnum"
 )
