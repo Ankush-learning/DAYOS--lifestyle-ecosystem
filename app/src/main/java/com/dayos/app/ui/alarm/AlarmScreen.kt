@@ -1,0 +1,219 @@
+package com.dayos.app.ui.alarm
+
+import android.content.Intent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import com.dayos.app.alarm.PuzzleAlarmActivity
+import com.dayos.app.alarm.PuzzleAlarmReceiver
+import com.dayos.app.ui.DayosViewModel
+import com.dayos.app.ui.theme.*
+
+@Composable
+fun AlarmScreen(
+    vm: DayosViewModel,
+    onBack: () -> Unit
+) {
+    val c = DayosTheme.colors
+    val context = LocalContext.current
+    val alarms by vm.alarms.collectAsState()
+    val habits by vm.activeHabits.collectAsState()
+
+    var showCreate by remember { mutableStateOf(false) }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(c.background)
+    ) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", tint = c.textPrimary)
+                    }
+                    Text("Puzzle Alarm", style = MaterialTheme.typography.headlineMedium, color = c.textPrimary)
+                }
+            }
+
+            item {
+                Text(
+                    text = "Uses native Android AlarmClock scheduling. Dismissing an alarm solves puzzles and logs your daily wake-up habit.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = c.textSecondary
+                )
+            }
+
+            if (alarms.isEmpty()) {
+                item {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 48.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("No alarms configured. Tap + to create a puzzle alarm.", style = MaterialTheme.typography.bodyMedium, color = c.textSecondary)
+                    }
+                }
+            } else {
+                items(alarms, key = { it.id }) { alarm ->
+                    DayosSurfaceContainer(elevated = alarm.isEnabled) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "%02d:%02d".format(alarm.hour, alarm.minute),
+                                    style = MaterialTheme.typography.displaySmall,
+                                    color = if (alarm.isEnabled) c.textPrimary else c.textTertiary
+                                )
+                                Text(
+                                    text = "${alarm.label}  ·  ${alarm.puzzleCount}× ${alarm.puzzleType} (${alarm.difficulty})",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = c.textSecondary
+                                )
+                            }
+                            IconButton(
+                                onClick = {
+                                    val testIntent = Intent(context, PuzzleAlarmActivity::class.java).apply {
+                                        putExtra(PuzzleAlarmReceiver.EXTRA_ALARM_ID, alarm.id)
+                                        putExtra(PuzzleAlarmReceiver.EXTRA_ALARM_LABEL, alarm.label)
+                                        putExtra(PuzzleAlarmReceiver.EXTRA_PUZZLE_TYPE, alarm.puzzleType)
+                                        putExtra(PuzzleAlarmReceiver.EXTRA_DIFFICULTY, alarm.difficulty)
+                                        putExtra(PuzzleAlarmReceiver.EXTRA_PUZZLE_COUNT, alarm.puzzleCount)
+                                        putExtra(PuzzleAlarmReceiver.EXTRA_SNOOZE_MINUTES, alarm.snoozeMinutes)
+                                        putExtra(PuzzleAlarmReceiver.EXTRA_LINKED_HABIT_ID, alarm.linkedWakeHabitId)
+                                    }
+                                    context.startActivity(testIntent)
+                                }
+                            ) {
+                                Icon(Icons.Outlined.PlayArrow, contentDescription = "Test puzzle", tint = c.accent)
+                            }
+                            Switch(checked = alarm.isEnabled, onCheckedChange = { vm.toggleAlarm(alarm) })
+                            IconButton(onClick = { vm.deleteAlarm(alarm) }, modifier = Modifier.size(30.dp)) {
+                                Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete", tint = c.textTertiary, modifier = Modifier.size(17.dp))
+                            }
+                        }
+                    }
+                }
+            }
+
+            item { Spacer(modifier = Modifier.height(84.dp)) }
+        }
+
+        FloatingActionButton(
+            onClick = { showCreate = true },
+            containerColor = c.accent,
+            contentColor = c.background,
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(20.dp)
+        ) {
+            Icon(Icons.Outlined.Add, contentDescription = "Add alarm")
+        }
+    }
+
+    if (showCreate) {
+        CreateAlarmDialog(
+            wakeHabitId = habits.firstOrNull { it.name.contains("wake", true) }?.id,
+            onDismiss = { showCreate = false },
+            onSave = { label, h, m, type, diff, count, snooze, habitId ->
+                vm.saveAlarm(label, h, m, type, diff, count, snooze, habitId)
+                showCreate = false
+            }
+        )
+    }
+}
+
+@Composable
+private fun CreateAlarmDialog(
+    wakeHabitId: String?,
+    onDismiss: () -> Unit,
+    onSave: (String, Int, Int, String, String, Int, Int, String?) -> Unit
+) {
+    var label by remember { mutableStateOf("Morning Wake Up") }
+    var hour by remember { mutableStateOf("06") }
+    var minute by remember { mutableStateOf("30") }
+    var puzzleType by remember { mutableStateOf("ARITHMETIC") }
+    var difficulty by remember { mutableStateOf("MEDIUM") }
+    var count by remember { mutableStateOf(2) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("New Puzzle Alarm") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(value = label, onValueChange = { label = it }, label = { Text("Label") }, singleLine = true)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = hour,
+                        onValueChange = { hour = it.filter(Char::isDigit).take(2) },
+                        label = { Text("Hour (0-23)") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedTextField(
+                        value = minute,
+                        onValueChange = { minute = it.filter(Char::isDigit).take(2) },
+                        label = { Text("Min (0-59)") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Text("Puzzle Type", style = MaterialTheme.typography.labelMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("ARITHMETIC", "PATTERN", "MEMORY").forEach { t ->
+                        FilterChip(selected = puzzleType == t, onClick = { puzzleType = t }, label = { Text(t.take(5)) })
+                    }
+                }
+                Text("Difficulty", style = MaterialTheme.typography.labelMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("EASY", "MEDIUM", "HARD").forEach { d ->
+                        FilterChip(selected = difficulty == d, onClick = { difficulty = d }, label = { Text(d) })
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(1, 2, 3).forEach { n ->
+                        FilterChip(selected = count == n, onClick = { count = n }, label = { Text("$n puzzle(s)") })
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = {
+                onSave(
+                    label,
+                    hour.toIntOrNull() ?: 6,
+                    minute.toIntOrNull() ?: 30,
+                    puzzleType,
+                    difficulty,
+                    count,
+                    5,
+                    wakeHabitId
+                )
+            }) { Text("Save Alarm") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    )
+}

@@ -51,6 +51,19 @@
             android:name=".notifications.DayosNotificationReceiver"
             android:exported="false" />
 
+        <!-- Puzzle Alarm Receiver & Full-Screen Dismissal Activity -->
+        <receiver
+            android:name=".alarm.PuzzleAlarmReceiver"
+            android:exported="false" />
+
+        <activity
+            android:name=".alarm.PuzzleAlarmActivity"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:showOnLockScreen="true"
+            android:turnScreenOn="true"
+            android:theme="@style/Theme.DAYOS" />
+
         <!-- Reboot recovery for scheduled notifications & alarms -->
         <receiver
             android:name=".notifications.DayosBootReceiver"

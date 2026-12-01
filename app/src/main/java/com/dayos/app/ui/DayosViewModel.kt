@@ -1,16 +1,21 @@
 package com.dayos.app.ui
 
 import android.app.Application
+import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.dayos.app.DayosApplication
 import com.dayos.app.data.local.DayosUserSettings
 import com.dayos.app.data.local.ThemeMode
 import com.dayos.app.data.local.entity.*
+import com.dayos.app.organizer.FileCategorizer
+import com.dayos.app.organizer.FileImportResult
+import com.dayos.app.organizer.IncomingFileItem
 import com.dayos.app.sync.CalendarSyncResult
 import com.dayos.scheduling.model.FreeSlotRecommendation
 import com.dayos.scheduling.model.SchedulePlan
 import com.dayos.scheduling.model.SchedulingMode
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -260,5 +265,273 @@ class DayosViewModel(application: Application) : AndroidViewModel(application) {
     fun saveGoogleClientId(clientId: String) {
         oauthManager.saveCustomClientId(clientId)
         _statusBanner.value = "Google OAuth Client ID saved securely."
+    }
+
+    // ==================== PHASE 4: FINANCE ====================
+    val transactions: StateFlow<List<TransactionEntity>> = db.financeDao()
+        .observeTransactions()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val budgets: StateFlow<List<BudgetEntity>> = db.financeDao()
+        .observeBudgets()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    fun addTransaction(type: String, amount: Double, category: String, note: String) = viewModelScope.launch {
+        if (amount <= 0.0) return@launch
+        db.financeDao().upsertTransaction(
+            TransactionEntity(
+                dateIso = LocalDate.now().toString(),
+                type = type,
+                amount = amount,
+                category = category.ifBlank { "General" },
+                note = note.trim()
+            )
+        )
+        _statusBanner.value = "Recorded ${type.lowercase()}: $category"
+    }
+
+    fun deleteTransaction(id: String) = viewModelScope.launch {
+        db.financeDao().deleteTransaction(id)
+    }
+
+    fun setBudget(category: String, monthlyLimit: Double) = viewModelScope.launch {
+        if (category.isBlank() || monthlyLimit <= 0.0) return@launch
+        db.financeDao().upsertBudget(BudgetEntity(category.trim(), monthlyLimit))
+    }
+
+    // ==================== PHASE 4: FITNESS ====================
+    val workouts: StateFlow<List<WorkoutEntity>> = db.fitnessDao()
+        .observeWorkouts()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val exercises: StateFlow<List<ExerciseEntity>> = db.fitnessDao()
+        .observeExercises()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    fun observeSetsForWorkout(workoutId: String): Flow<List<WorkoutSetEntity>> =
+        db.fitnessDao().observeSetsForWorkout(workoutId)
+
+    fun createWorkout(name: String, linkedHabitId: String?, linkedGoalId: String?) = viewModelScope.launch {
+        if (name.isBlank()) return@launch
+        db.fitnessDao().upsertWorkout(
+            WorkoutEntity(
+                dateIso = LocalDate.now().toString(),
+                name = name.trim(),
+                linkedHabitId = linkedHabitId,
+                linkedGoalId = linkedGoalId
+            )
+        )
+        _statusBanner.value = "Workout started: ${name.trim()}"
+    }
+
+    fun addWorkoutSet(workoutId: String, exerciseName: String, setNumber: Int, reps: Int, weightKg: Double) =
+        viewModelScope.launch {
+            if (exerciseName.isBlank() || reps <= 0) return@launch
+            db.fitnessDao().upsertSet(
+                WorkoutSetEntity(
+                    workoutId = workoutId,
+                    exerciseName = exerciseName.trim(),
+                    setNumber = setNumber,
+                    reps = reps,
+                    weightKg = weightKg,
+                    isPersonalRecord = weightKg >= 60.0 && reps >= 5
+                )
+            )
+        }
+
+    fun completeWorkout(workout: WorkoutEntity, durationMinutes: Int) = viewModelScope.launch {
+        coordinator.completeWorkout(workout.copy(durationMinutes = durationMinutes.coerceAtLeast(15)))
+        _statusBanner.value = "Workout completed — synced with habits & goals."
+    }
+
+    fun addCustomExercise(name: String, muscleGroup: String) = viewModelScope.launch {
+        if (name.isBlank()) return@launch
+        db.fitnessDao().upsertExercise(
+            ExerciseEntity(name = name.trim(), muscleGroup = muscleGroup.ifBlank { "Full Body" }, isCustom = true)
+        )
+    }
+
+    // ==================== PHASE 4: KNOWLEDGE ====================
+    val notes: StateFlow<List<NoteEntity>> = db.knowledgeDao()
+        .observeNotes()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    fun upsertNote(
+        id: String? = null,
+        title: String,
+        contentMarkdown: String,
+        folder: String,
+        tagsCsv: String,
+        linkedGoalId: String? = null,
+        isDailyNote: Boolean = false
+    ) = viewModelScope.launch {
+        if (title.isBlank()) return@launch
+        db.knowledgeDao().upsertNote(
+            NoteEntity(
+                id = id ?: java.util.UUID.randomUUID().toString(),
+                title = title.trim(),
+                contentMarkdown = contentMarkdown,
+                folder = folder.ifBlank { "Inbox" },
+                tagsCsv = tagsCsv,
+                isDailyNote = isDailyNote,
+                linkedGoalId = linkedGoalId,
+                updatedAtEpochMs = System.currentTimeMillis()
+            )
+        )
+    }
+
+    fun createDailyNote() = viewModelScope.launch {
+        val today = LocalDate.now().toString()
+        val existing = notes.value.firstOrNull { it.isDailyNote && it.title == today }
+        if (existing != null) return@launch
+        db.knowledgeDao().upsertNote(
+            NoteEntity(
+                title = today,
+                contentMarkdown = "# $today\n\n## Priorities\n- \n\n## Learning Notes\n- \n\n## Reflections\n- ",
+                folder = "Journal",
+                tagsCsv = "daily",
+                isDailyNote = true
+            )
+        )
+        _statusBanner.value = "Daily note created: $today"
+    }
+
+    fun deleteNote(id: String) = viewModelScope.launch {
+        db.knowledgeDao().deleteNote(id)
+    }
+
+    // ==================== PHASE 4: PUZZLE ALARMS ====================
+    val alarms: StateFlow<List<AlarmEntity>> = db.alarmDao()
+        .observeAlarms()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    fun saveAlarm(
+        label: String,
+        hour: Int,
+        minute: Int,
+        puzzleType: String,
+        difficulty: String,
+        puzzleCount: Int,
+        snoozeMinutes: Int,
+        linkedWakeHabitId: String?
+    ) = viewModelScope.launch {
+        val alarm = AlarmEntity(
+            label = label.ifBlank { "Wake Up" },
+            hour = hour.coerceIn(0, 23),
+            minute = minute.coerceIn(0, 59),
+            isEnabled = true,
+            puzzleType = puzzleType,
+            difficulty = difficulty,
+            puzzleCount = puzzleCount.coerceIn(1, 5),
+            snoozeMinutes = snoozeMinutes.coerceIn(1, 15),
+            linkedWakeHabitId = linkedWakeHabitId
+        )
+        db.alarmDao().upsertAlarm(alarm)
+        app.alarmScheduler.scheduleAlarm(alarm)
+        _statusBanner.value = "Alarm set for %02d:%02d (%s)".format(alarm.hour, alarm.minute, alarm.puzzleType)
+    }
+
+    fun toggleAlarm(alarm: AlarmEntity) = viewModelScope.launch {
+        val updated = alarm.copy(isEnabled = !alarm.isEnabled)
+        db.alarmDao().upsertAlarm(updated)
+        if (updated.isEnabled) app.alarmScheduler.scheduleAlarm(updated)
+        else app.alarmScheduler.cancelAlarm(updated.id)
+    }
+
+    fun deleteAlarm(alarm: AlarmEntity) = viewModelScope.launch {
+        app.alarmScheduler.cancelAlarm(alarm.id)
+        db.alarmDao().deleteAlarm(alarm.id)
+    }
+
+    // ==================== PHASE 4: SMART FILE ORGANIZER & OBSIDIAN ====================
+    val fileRules: StateFlow<List<FileRuleEntity>> = db.fileOrganizerDao()
+        .observeRules()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val importedFiles: StateFlow<List<ImportedFileEntity>> = db.fileOrganizerDao()
+        .observeImportedFiles()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    private val _incomingFiles = MutableStateFlow<List<IncomingFileItem>>(emptyList())
+    val incomingFiles: StateFlow<List<IncomingFileItem>> = _incomingFiles.asStateFlow()
+
+    fun setObsidianVaultUri(uri: String?) = viewModelScope.launch {
+        app.preferencesStore.setObsidianVaultUri(uri)
+        _statusBanner.value = if (uri != null) "Obsidian vault connected via SAF." else "Obsidian vault disconnected."
+    }
+
+    fun enqueueIncomingFileUris(uris: List<Uri>, confirmedSourceLabel: String? = null) = viewModelScope.launch {
+        val rules = db.fileOrganizerDao().getEnabledRules()
+        val newItems = uris.map { uri ->
+            val (name, size, mime) = app.obsidianVaultManager.inspectUri(uri)
+            val classification = FileCategorizer.classify(name, rules, confirmedSourceLabel)
+            IncomingFileItem(uri, name, size, mime, classification)
+        }
+        _incomingFiles.value = _incomingFiles.value + newItems
+    }
+
+    fun importIncomingFile(
+        item: IncomingFileItem,
+        overrideRelativePath: String? = null,
+        createMarkdownIndex: Boolean = item.classification.createMarkdownIndex
+    ) = viewModelScope.launch {
+        val vaultStr = settings.value.obsidianVaultTreeUri
+        if (vaultStr.isNullOrBlank()) {
+            _statusBanner.value = "Connect your Obsidian vault first."
+            return@launch
+        }
+        val destPath = overrideRelativePath?.ifBlank { null } ?: item.classification.suggestedRelativePath
+        val result = app.obsidianVaultManager.copyIntoVault(
+            vaultTreeUri = Uri.parse(vaultStr),
+            sourceUri = item.uri,
+            displayName = item.displayName,
+            mimeType = item.mimeType,
+            sizeBytes = item.sizeBytes,
+            relativeFolderPath = destPath,
+            matchedRuleName = item.classification.matchedRuleName,
+            sourceLabel = "Selected / Shared file",
+            createMarkdownIndex = createMarkdownIndex
+        )
+        when (result) {
+            is FileImportResult.Success -> {
+                _incomingFiles.value = _incomingFiles.value.filterNot { it.uri == item.uri }
+                _statusBanner.value = "Copied '${result.record.originalName}' -> $destPath"
+            }
+            is FileImportResult.Duplicate -> {
+                _incomingFiles.value = _incomingFiles.value.filterNot { it.uri == item.uri }
+                _statusBanner.value = "Skipped duplicate (already in ${result.existing.destinationRelativePath})"
+            }
+            is FileImportResult.Error -> {
+                _statusBanner.value = result.message
+            }
+        }
+    }
+
+    fun dismissIncomingFile(uri: Uri) {
+        _incomingFiles.value = _incomingFiles.value.filterNot { it.uri == uri }
+    }
+
+    fun undoImportedFile(record: ImportedFileEntity) = viewModelScope.launch {
+        val ok = app.obsidianVaultManager.undoImport(record)
+        _statusBanner.value = if (ok) "Undone copy of '${record.originalName}' (original untouched)." else "Could not undo import."
+    }
+
+    fun addFileRule(name: String, keywords: String, extensions: String, destinationPath: String, createIndex: Boolean) =
+        viewModelScope.launch {
+            if (name.isBlank() || keywords.isBlank() || destinationPath.isBlank()) return@launch
+            db.fileOrganizerDao().upsertRule(
+                FileRuleEntity(
+                    name = name.trim(),
+                    keywordPattern = keywords.trim(),
+                    fileExtensionsCsv = extensions.ifBlank { "pdf,pptx,docx" },
+                    destinationRelativePath = destinationPath.trim(),
+                    createMarkdownIndex = createIndex
+                )
+            )
+            _statusBanner.value = "Rule saved: $name -> $destinationPath"
+        }
+
+    fun deleteFileRule(id: String) = viewModelScope.launch {
+        db.fileOrganizerDao().deleteRule(id)
     }
 }

@@ -24,7 +24,14 @@ import com.dayos.app.ui.theme.*
 import kotlinx.coroutines.delay
 
 @Composable
-fun SystemScreen(vm: DayosViewModel) {
+fun SystemScreen(
+    vm: DayosViewModel,
+    onOpenOrganizer: () -> Unit,
+    onOpenKnowledge: () -> Unit,
+    onOpenFinance: () -> Unit,
+    onOpenFitness: () -> Unit,
+    onOpenAlarms: () -> Unit
+) {
     val c = DayosTheme.colors
     val context = LocalContext.current
     val settings by vm.settings.collectAsState()
@@ -67,6 +74,24 @@ fun SystemScreen(vm: DayosViewModel) {
                 style = MaterialTheme.typography.displaySmall,
                 color = c.textPrimary
             )
+        }
+
+        // Connected Life Modules Hub
+        item {
+            DayosSectionHeader(title = "Modules")
+            DayosSurfaceContainer {
+                Column {
+                    ModuleNavRow("File Organizer & Obsidian", "SAF vault · Copy-only · Smart rules", Icons.Outlined.FolderOpen, onOpenOrganizer)
+                    DayosHairline()
+                    ModuleNavRow("Knowledge Vault", "Markdown notes · [[Backlinks]] · Daily note", Icons.Outlined.Description, onOpenKnowledge)
+                    DayosHairline()
+                    ModuleNavRow("Finance Tracker", "Local income, expenses & budgets", Icons.Outlined.AccountBalanceWallet, onOpenFinance)
+                    DayosHairline()
+                    ModuleNavRow("Fitness Log", "Workouts, sets, PRs & habit sync", Icons.Outlined.FitnessCenter, onOpenFitness)
+                    DayosHairline()
+                    ModuleNavRow("Puzzle Alarm", "Arithmetic, pattern & memory dismissal", Icons.Outlined.Alarm, onOpenAlarms)
+                }
+            }
         }
 
         // Focus Timer Section
@@ -284,6 +309,31 @@ fun SystemScreen(vm: DayosViewModel) {
 private fun launchOAuth(context: Context, vm: DayosViewModel) {
     runCatching {
         context.startActivity(vm.oauthManager.buildAuthIntent())
+    }
+}
+
+@Composable
+private fun ModuleNavRow(
+    title: String,
+    subtitle: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    onClick: () -> Unit
+) {
+    val c = DayosTheme.colors
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(imageVector = icon, contentDescription = null, tint = c.accent, modifier = Modifier.size(20.dp))
+        Spacer(modifier = Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleSmall, color = c.textPrimary)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = c.textTertiary)
+        }
+        Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = c.textTertiary, modifier = Modifier.size(18.dp))
     }
 }
 

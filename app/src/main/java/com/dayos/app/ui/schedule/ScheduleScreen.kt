@@ -8,6 +8,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Undo
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -52,7 +53,7 @@ fun ScheduleScreen(vm: DayosViewModel) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (changeLogs.isNotEmpty()) {
                     IconButton(onClick = { vm.undoLastScheduleChange() }) {
-                        Icon(Icons.Outlined.Undo, contentDescription = "Undo", tint = c.textSecondary)
+                        Icon(Icons.AutoMirrored.Outlined.Undo, contentDescription = "Undo", tint = c.textSecondary)
                     }
                 }
                 IconButton(onClick = { showUnexpectedDialog = true }) {

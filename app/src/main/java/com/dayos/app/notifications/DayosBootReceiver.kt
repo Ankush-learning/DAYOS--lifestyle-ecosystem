@@ -32,6 +32,9 @@ class DayosBootReceiver : BroadcastReceiver() {
                     quietStartMinute = settings.quietHoursStartMinute,
                     quietEndMinute = settings.quietHoursEndMinute
                 )
+                // Re-register enabled puzzle alarms after reboot
+                val enabledAlarms = app.database.alarmDao().getEnabledAlarms()
+                enabledAlarms.forEach { app.alarmScheduler.scheduleAlarm(it) }
             } finally {
                 pendingResult.finish()
             }

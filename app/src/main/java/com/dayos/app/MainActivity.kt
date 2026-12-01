@@ -25,8 +25,13 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import com.dayos.app.data.local.ThemeMode
 import com.dayos.app.ui.DayosViewModel
+import com.dayos.app.ui.alarm.AlarmScreen
 import com.dayos.app.ui.dashboard.DashboardScreen
+import com.dayos.app.ui.finance.FinanceScreen
+import com.dayos.app.ui.fitness.FitnessScreen
 import com.dayos.app.ui.goals.GoalsScreen
+import com.dayos.app.ui.knowledge.KnowledgeScreen
+import com.dayos.app.ui.organizer.FileOrganizerScreen
 import com.dayos.app.ui.schedule.ScheduleScreen
 import com.dayos.app.ui.system.SystemScreen
 import com.dayos.app.ui.tasks.TasksScreen
@@ -40,6 +45,10 @@ private enum class DayosTab(val label: String, val icon: ImageVector) {
     TASKS("Tasks", Icons.Outlined.CheckCircle),
     GOALS("Goals", Icons.Outlined.Flag),
     SYSTEM("System", Icons.Outlined.Tune)
+}
+
+private enum class SystemModuleRoute {
+    HUB, ORGANIZER, KNOWLEDGE, FINANCE, FITNESS, ALARMS
 }
 
 class MainActivity : ComponentActivity() {
@@ -111,6 +120,7 @@ class MainActivity : ComponentActivity() {
 private fun DayosRootShell(vm: DayosViewModel) {
     val c = DayosTheme.colors
     var currentTab by remember { mutableStateOf(DayosTab.TODAY) }
+    var systemRoute by remember { mutableStateOf(SystemModuleRoute.HUB) }
     val banner by vm.statusBanner.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -137,7 +147,10 @@ private fun DayosRootShell(vm: DayosViewModel) {
                         val selected = currentTab == tab
                         NavigationBarItem(
                             selected = selected,
-                            onClick = { currentTab = tab },
+                            onClick = {
+                                currentTab = tab
+                                if (tab == DayosTab.SYSTEM) systemRoute = SystemModuleRoute.HUB
+                            },
                             icon = {
                                 Icon(
                                     imageVector = tab.icon,
@@ -178,7 +191,21 @@ private fun DayosRootShell(vm: DayosViewModel) {
                 DayosTab.SCHEDULE -> ScheduleScreen(vm = vm)
                 DayosTab.TASKS -> TasksScreen(vm = vm)
                 DayosTab.GOALS -> GoalsScreen(vm = vm)
-                DayosTab.SYSTEM -> SystemScreen(vm = vm)
+                DayosTab.SYSTEM -> when (systemRoute) {
+                    SystemModuleRoute.HUB -> SystemScreen(
+                        vm = vm,
+                        onOpenOrganizer = { systemRoute = SystemModuleRoute.ORGANIZER },
+                        onOpenKnowledge = { systemRoute = SystemModuleRoute.KNOWLEDGE },
+                        onOpenFinance = { systemRoute = SystemModuleRoute.FINANCE },
+                        onOpenFitness = { systemRoute = SystemModuleRoute.FITNESS },
+                        onOpenAlarms = { systemRoute = SystemModuleRoute.ALARMS }
+                    )
+                    SystemModuleRoute.ORGANIZER -> FileOrganizerScreen(vm = vm, onBack = { systemRoute = SystemModuleRoute.HUB })
+                    SystemModuleRoute.KNOWLEDGE -> KnowledgeScreen(vm = vm, onBack = { systemRoute = SystemModuleRoute.HUB })
+                    SystemModuleRoute.FINANCE -> FinanceScreen(vm = vm, onBack = { systemRoute = SystemModuleRoute.HUB })
+                    SystemModuleRoute.FITNESS -> FitnessScreen(vm = vm, onBack = { systemRoute = SystemModuleRoute.HUB })
+                    SystemModuleRoute.ALARMS -> AlarmScreen(vm = vm, onBack = { systemRoute = SystemModuleRoute.HUB })
+                }
             }
         }
     }
