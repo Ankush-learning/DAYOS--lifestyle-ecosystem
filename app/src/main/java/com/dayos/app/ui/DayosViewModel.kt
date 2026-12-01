@@ -262,6 +262,123 @@ class DayosViewModel(application: Application) : AndroidViewModel(application) {
         coordinator.skipScheduleBlock(blockId)
     }
 
+    fun addCustomScheduleBlock(
+        date: LocalDate,
+        title: String,
+        startMinute: Int,
+        endMinute: Int,
+        category: String,
+        isFixed: Boolean
+    ) = viewModelScope.launch {
+        if (title.isBlank() || endMinute <= startMinute) return@launch
+        if (isFixed) {
+            coordinator.addUnexpectedCommitment(
+                title = title.trim(),
+                date = date,
+                startMinute = startMinute,
+                endMinute = endMinute,
+                category = category.ifBlank { "Commitment" }
+            )
+            _statusBanner.value = "Added fixed block '${title.trim()}' on $date"
+        } else {
+            db.scheduleDao().upsertBlock(
+                ScheduleBlockEntity(
+                    dateIso = date.toString(),
+                    title = title.trim(),
+                    kind = ItemKind.FLEXIBLE_TASK.name,
+                    startMinute = startMinute,
+                    endMinute = endMinute,
+                    isDayosManaged = true,
+                    isLocked = false,
+                    status = com.dayos.scheduling.model.BlockStatus.PLANNED.name,
+                    category = category.ifBlank { "Personal" }
+                )
+            )
+            _statusBanner.value = "Added '${title.trim()}' to $date"
+        }
+    }
+
+    fun updateScheduleBlock(
+        block: ScheduleBlockEntity,
+        newTitle: String,
+        newDate: LocalDate,
+        newStartMinute: Int,
+        newEndMinute: Int,
+        newCategory: String
+    ) = viewModelScope.launch {
+        if (newTitle.isBlank() || newEndMinute <= newStartMinute) return@launch
+        db.scheduleDao().upsertBlock(
+            block.copy(
+                title = newTitle.trim(),
+                dateIso = newDate.toString(),
+                startMinute = newStartMinute,
+                endMinute = newEndMinute,
+                category = newCategory.ifBlank { block.category }
+            )
+        )
+        _statusBanner.value = if (newDate.toString() != block.dateIso) {
+            "Moved '${newTitle.trim()}' to $newDate"
+        } else {
+            "Updated '${newTitle.trim()}'"
+        }
+    }
+
+    fun deleteScheduleBlock(block: ScheduleBlockEntity) = viewModelScope.launch {
+        if (block.kind == ItemKind.FIXED_COMMITMENT.name && block.category in setOf("College", "College Lab", "Commute", "Break")) {
+            _statusBanner.value = "Protected college timetable block cannot be deleted."
+            return@launch
+        }
+        db.scheduleDao().deleteBlockById(block.id)
+        db.notificationDao().cancelForBlock(block.id)
+        _statusBanner.value = "Removed '${block.title}'"
+    }
+
+    /**
+     * Carries over all unfinished non-college blocks from the previous day (e.g. 1 Dec)
+     * into [targetDate] (e.g. 2 Dec) while keeping all college classes fixed & untouched.
+     */
+    fun carryOverUnfinishedFromPreviousDay(targetDate: LocalDate) = viewModelScope.launch {
+        val prevDate = targetDate.minusDays(1)
+        val prevBlocks = db.scheduleDao().getBlocksForDate(prevDate.toString())
+        val carryOverCandidates = prevBlocks.filter { blk ->
+            blk.kind != ItemKind.FIXED_COMMITMENT.name &&
+                blk.status == com.dayos.scheduling.model.BlockStatus.PLANNED.name
+        }
+        if (carryOverCandidates.isEmpty()) {
+            _statusBanner.value = "No unfinished extra blocks on ${prevDate.dayOfMonth} ${prevDate.month.name.take(3)}."
+            return@launch
+        }
+
+        val targetBlocks = db.scheduleDao().getBlocksForDate(targetDate.toString())
+        // Find free slot after the last block or inside evening window (never overlapping fixed college classes)
+        val occupied = targetBlocks.map { com.dayos.scheduling.model.TimeWindow(it.startMinute, it.endMinute) }.toMutableList()
+        val devWin = com.dayos.app.domain.B1TimetableProvider.getPersonalDevProfile(targetDate.dayOfWeek).preferredWindow
+        val searchBounds = com.dayos.scheduling.model.TimeWindow(
+            devWin?.startMinute ?: (16 * 60),
+            23 * 60
+        )
+
+        var movedCount = 0
+        for (blk in carryOverCandidates) {
+            val dur = (blk.endMinute - blk.startMinute).coerceIn(20, 120)
+            val freeSlots = com.dayos.scheduling.engine.IntervalAllocator.subtract(searchBounds, occupied)
+            val chosen = freeSlots.firstOrNull { it.durationMinutes >= dur }
+            val startMin = chosen?.startMinute ?: (20 * 60 + movedCount * 45).coerceAtMost(22 * 60)
+            val endMin = (startMin + dur).coerceAtMost(23 * 60 + 30)
+
+            db.scheduleDao().upsertBlock(
+                blk.copy(
+                    dateIso = targetDate.toString(),
+                    startMinute = startMin,
+                    endMinute = endMin
+                )
+            )
+            occupied.add(com.dayos.scheduling.model.TimeWindow(startMin, endMin))
+            movedCount++
+        }
+        _statusBanner.value = "Carried over $movedCount unfinished block(s) from ${prevDate.dayOfMonth} ${prevDate.month.name.take(3)} → ${targetDate.dayOfMonth} ${targetDate.month.name.take(3)}"
+    }
+
     fun undoLastScheduleChange() = viewModelScope.launch {
         val ok = coordinator.undoLastScheduleChange(LocalDate.now())
         _statusBanner.value = if (ok) "Reverted last schedule change." else "Nothing to undo."

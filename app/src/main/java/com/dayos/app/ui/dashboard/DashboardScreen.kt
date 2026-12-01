@@ -275,34 +275,14 @@ fun DashboardScreen(
             }
         }
 
-        // Q3: WHAT HAVE I COMPLETED? (Concise execution strip — no cluttered card grid)
+        // Q3: Compact inline execution summary (no cluttered grid box)
         item {
-            DayosSectionHeader(title = "Execution")
-            DayosSurfaceContainer {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 12.dp, horizontal = 14.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    MetricColumn(
-                        label = "Blocks",
-                        value = "$completedBlocksCount/${blocks.size}"
-                    )
-                    MetricColumn(
-                        label = "Habits",
-                        value = "${completedHabitsSet.size}/${habits.size}"
-                    )
-                    MetricColumn(
-                        label = "Focus",
-                        value = formatDurationShort(focusMinutes)
-                    )
-                    MetricColumn(
-                        label = "Goals",
-                        value = "${goals.size} active"
-                    )
-                }
-            }
+            Text(
+                text = "$completedBlocksCount/${blocks.size} blocks  ·  ${completedHabitsSet.size}/${habits.size} habits  ·  ${formatDurationShort(focusMinutes)} focus  ·  ${goals.size} goals",
+                style = TabularTimeStyle,
+                color = c.textTertiary,
+                modifier = Modifier.padding(vertical = 2.dp)
+            )
         }
 
         // Q4: WHAT SHOULD I PRIORITIZE TODAY?
