@@ -1,14 +1,17 @@
 package com.dayos.app.alarm
 
-import android.app.NotificationManager
-import android.media.Ringtone
-import android.media.RingtoneManager
+import android.media.AudioManager
 import android.os.Build
 import android.os.Bundle
+import android.view.KeyEvent
+import android.view.SurfaceHolder
+import android.view.SurfaceView
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -18,8 +21,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.lifecycleScope
 import com.dayos.app.DayosApplication
 import com.dayos.app.data.local.entity.HabitLogEntity
@@ -30,7 +35,7 @@ import java.time.LocalDate
 
 class PuzzleAlarmActivity : ComponentActivity() {
 
-    private var ringtone: Ringtone? = null
+    private var solved = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -38,67 +43,61 @@ class PuzzleAlarmActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
             setShowWhenLocked(true)
             setTurnScreenOn(true)
-        } else {
-            @Suppress("DEPRECATION")
-            window.addFlags(
-                WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
-                    WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON or
-                    WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
-            )
         }
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
-        val alarmId = intent.getStringExtra(PuzzleAlarmReceiver.EXTRA_ALARM_ID) ?: "alarm"
         val label = intent.getStringExtra(PuzzleAlarmReceiver.EXTRA_ALARM_LABEL) ?: "Wake Up"
         val puzzleType = intent.getStringExtra(PuzzleAlarmReceiver.EXTRA_PUZZLE_TYPE) ?: "ARITHMETIC"
         val difficulty = intent.getStringExtra(PuzzleAlarmReceiver.EXTRA_DIFFICULTY) ?: "MEDIUM"
         val puzzleCount = intent.getIntExtra(PuzzleAlarmReceiver.EXTRA_PUZZLE_COUNT, 2).coerceIn(1, 5)
-        val snoozeMins = intent.getIntExtra(PuzzleAlarmReceiver.EXTRA_SNOOZE_MINUTES, 5)
         val linkedHabitId = intent.getStringExtra(PuzzleAlarmReceiver.EXTRA_LINKED_HABIT_ID)
 
-        startAlarmSound()
+        // Ensure high-volume looping video/audio foreground service is active
+        AlarmPlaybackService.start(this, intent)
+
+        val app = application as? DayosApplication
 
         setContent {
+            val settings by (app?.preferencesStore?.settingsFlow
+                ?.collectAsState(initial = com.dayos.app.data.local.DayosUserSettings())
+                ?: remember { mutableStateOf(com.dayos.app.data.local.DayosUserSettings()) })
+
             DayosTheme(darkTheme = true) {
+                // Block back button until puzzle is solved
+                BackHandler(enabled = !solved) { /* Locked until solved */ }
+
                 PuzzleDismissScreen(
                     label = label,
                     puzzleType = puzzleType,
                     difficulty = difficulty,
                     totalPuzzles = puzzleCount,
-                    snoozeMinutes = snoozeMins,
+                    showVideoPreview = settings.alarmMediaIsVideo,
+                    mediaLabel = settings.alarmMediaLabel,
                     onSolvedAll = {
+                        solved = true
                         stopAlarmAndDismiss(linkedHabitId)
-                    },
-                    onSnooze = {
-                        stopAlarmSound()
-                        AlarmScheduler(this).scheduleSnooze(
-                            alarmId, label, puzzleType, difficulty, puzzleCount, snoozeMins, linkedHabitId
-                        )
-                        val nm = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
-                        nm.cancel(PuzzleAlarmReceiver.ALARM_NOTIFICATION_ID)
-                        finish()
                     }
                 )
             }
         }
     }
 
-    private fun startAlarmSound() {
-        runCatching {
-            val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-                ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-            ringtone = RingtoneManager.getRingtone(this, uri)?.apply { play() }
+    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        // Prevent muting or lowering alarm volume while alarm is active
+        if (!solved && (keyCode == KeyEvent.KEYCODE_VOLUME_DOWN || keyCode == KeyEvent.KEYCODE_VOLUME_MUTE)) {
+            runCatching {
+                val am = getSystemService(AUDIO_SERVICE) as AudioManager
+                val max = am.getStreamMaxVolume(AudioManager.STREAM_ALARM)
+                am.setStreamVolume(AudioManager.STREAM_ALARM, (max * 0.95f).toInt().coerceAtLeast(1), 0)
+            }
+            return true
         }
-    }
-
-    private fun stopAlarmSound() {
-        runCatching { ringtone?.stop() }
-        ringtone = null
+        return super.onKeyDown(keyCode, event)
     }
 
     private fun stopAlarmAndDismiss(linkedHabitId: String?) {
-        stopAlarmSound()
-        val nm = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
-        nm.cancel(PuzzleAlarmReceiver.ALARM_NOTIFICATION_ID)
+        AlarmPlaybackService.attachVideoSurface(null)
+        AlarmPlaybackService.stopSolved(this)
 
         // Log verified wake-up completion if linked to a wake-up habit
         val app = application as? DayosApplication
@@ -118,7 +117,7 @@ class PuzzleAlarmActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
-        stopAlarmSound()
+        AlarmPlaybackService.attachVideoSurface(null)
         super.onDestroy()
     }
 }
@@ -129,9 +128,9 @@ private fun PuzzleDismissScreen(
     puzzleType: String,
     difficulty: String,
     totalPuzzles: Int,
-    snoozeMinutes: Int,
-    onSolvedAll: () -> Unit,
-    onSnooze: () -> Unit
+    showVideoPreview: Boolean,
+    mediaLabel: String,
+    onSolvedAll: () -> Unit
 ) {
     val c = DayosTheme.colors
     var solvedCount by remember { mutableStateOf(0) }
@@ -156,22 +155,60 @@ private fun PuzzleDismissScreen(
             .navigationBarsPadding()
             .imePadding()
             .verticalScroll(rememberScrollState())
-            .padding(28.dp),
-        verticalArrangement = Arrangement.Center,
+            .padding(horizontal = 24.dp, vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        // Continuous looping video surface bound to AlarmPlaybackService
+        if (showVideoPreview) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(16f / 9f)
+                    .clip(RoundedCornerShape(12.dp))
+                    .border(1.dp, c.border, RoundedCornerShape(12.dp))
+                    .background(c.surface)
+            ) {
+                AndroidView(
+                    factory = { ctx ->
+                        SurfaceView(ctx).apply {
+                            holder.addCallback(object : SurfaceHolder.Callback {
+                                override fun surfaceCreated(holder: SurfaceHolder) {
+                                    AlarmPlaybackService.attachVideoSurface(holder)
+                                }
+                                override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
+                                    AlarmPlaybackService.attachVideoSurface(holder)
+                                }
+                                override fun surfaceDestroyed(holder: SurfaceHolder) {
+                                    AlarmPlaybackService.attachVideoSurface(null)
+                                }
+                            })
+                        }
+                    },
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+            Spacer(modifier = Modifier.height(16.dp))
+        } else {
+            Text(
+                text = mediaLabel,
+                style = MaterialTheme.typography.bodySmall,
+                color = c.textTertiary
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+        }
+
         Text(
             text = "PUZZLE ${solvedCount + 1} OF $totalPuzzles  ·  ${puzzle.type}",
             style = MaterialTheme.typography.labelMedium,
             color = c.accent
         )
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(6.dp))
         Text(
             text = label,
-            style = MaterialTheme.typography.displaySmall,
+            style = MaterialTheme.typography.headlineMedium,
             color = c.textPrimary
         )
-        Spacer(modifier = Modifier.height(28.dp))
+        Spacer(modifier = Modifier.height(18.dp))
 
         val displayedPrompt = if (puzzle.type == "MEMORY" && memoryHidden) {
             "Enter the code you memorized"
@@ -180,15 +217,15 @@ private fun PuzzleDismissScreen(
         }
         Text(
             text = displayedPrompt,
-            style = MaterialTheme.typography.headlineMedium,
+            style = MaterialTheme.typography.displaySmall,
             color = c.textPrimary
         )
         if (puzzle.hint.isNotBlank()) {
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(4.dp))
             Text(text = puzzle.hint, style = MaterialTheme.typography.bodySmall, color = c.textTertiary)
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(18.dp))
 
         OutlinedTextField(
             value = answer,
@@ -196,18 +233,18 @@ private fun PuzzleDismissScreen(
                 answer = it.trim()
                 errorMsg = null
             },
-            label = { Text("Your answer") },
+            label = { Text("Enter answer to stop alarm") },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
 
         if (errorMsg != null) {
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(6.dp))
             Text(text = errorMsg!!, style = MaterialTheme.typography.bodySmall, color = c.danger)
         }
 
-        Spacer(modifier = Modifier.height(20.dp))
+        Spacer(modifier = Modifier.height(16.dp))
 
         Button(
             onClick = {
@@ -218,19 +255,20 @@ private fun PuzzleDismissScreen(
                         solvedCount++
                     }
                 } else {
-                    errorMsg = "Incorrect — try again"
+                    errorMsg = "Incorrect — alarm stays active until solved"
                 }
             },
             shape = RoundedCornerShape(10.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text(if (solvedCount + 1 >= totalPuzzles) "Verify & Dismiss Alarm" else "Next Puzzle")
+            Text(if (solvedCount + 1 >= totalPuzzles) "Verify & Stop Alarm" else "Next Puzzle")
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
-
-        TextButton(onClick = onSnooze) {
-            Text("Snooze ${snoozeMinutes}m", color = c.textSecondary)
-        }
+        Spacer(modifier = Modifier.height(10.dp))
+        Text(
+            text = "Strict puzzle lock active — audio/video loops at high volume until solved.",
+            style = MaterialTheme.typography.bodySmall,
+            color = c.textTertiary
+        )
     }
 }

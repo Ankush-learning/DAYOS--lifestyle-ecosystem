@@ -30,7 +30,10 @@ data class DayosUserSettings(
     val notificationsEnabled: Boolean = true,
     val obsidianVaultTreeUri: String? = null,
     val sourceFolderTreeUri: String? = null,
-    val autoOrganizeFiles: Boolean = false
+    val autoOrganizeFiles: Boolean = false,
+    val alarmMediaUri: String? = null,
+    val alarmMediaLabel: String = "Shuzo Matsuoka — You Are The Sun (Default Video)",
+    val alarmMediaIsVideo: Boolean = true
 ) {
     fun toSchedulingPreferences(): SchedulingPreferences = SchedulingPreferences(
         mode = schedulingMode,
@@ -57,6 +60,9 @@ class UserPreferencesStore(private val context: Context) {
         val SOURCE_FOLDER_URI = stringPreferencesKey("source_folder_uri")
         val AUTO_ORGANIZE_FILES = booleanPreferencesKey("auto_organize_files")
         val PROFILE_SEEDED_V1 = booleanPreferencesKey("ankush_profile_seeded_v1")
+        val ALARM_MEDIA_URI = stringPreferencesKey("alarm_media_uri")
+        val ALARM_MEDIA_LABEL = stringPreferencesKey("alarm_media_label")
+        val ALARM_MEDIA_IS_VIDEO = booleanPreferencesKey("alarm_media_is_video")
     }
 
     val settingsFlow: Flow<DayosUserSettings> = context.dayosPrefsDataStore.data.map { prefs ->
@@ -72,7 +78,10 @@ class UserPreferencesStore(private val context: Context) {
             notificationsEnabled = prefs[Keys.NOTIFICATIONS_ENABLED] ?: true,
             obsidianVaultTreeUri = prefs[Keys.OBSIDIAN_VAULT_URI],
             sourceFolderTreeUri = prefs[Keys.SOURCE_FOLDER_URI],
-            autoOrganizeFiles = prefs[Keys.AUTO_ORGANIZE_FILES] ?: false
+            autoOrganizeFiles = prefs[Keys.AUTO_ORGANIZE_FILES] ?: false,
+            alarmMediaUri = prefs[Keys.ALARM_MEDIA_URI],
+            alarmMediaLabel = prefs[Keys.ALARM_MEDIA_LABEL] ?: "Shuzo Matsuoka — You Are The Sun (Default Video)",
+            alarmMediaIsVideo = prefs[Keys.ALARM_MEDIA_IS_VIDEO] ?: true
         )
     }
 
@@ -117,5 +126,13 @@ class UserPreferencesStore(private val context: Context) {
 
     suspend fun markProfileSeeded() {
         context.dayosPrefsDataStore.edit { it[Keys.PROFILE_SEEDED_V1] = true }
+    }
+
+    suspend fun setAlarmMedia(uri: String?, label: String, isVideo: Boolean) {
+        context.dayosPrefsDataStore.edit {
+            if (uri == null) it.remove(Keys.ALARM_MEDIA_URI) else it[Keys.ALARM_MEDIA_URI] = uri
+            it[Keys.ALARM_MEDIA_LABEL] = label
+            it[Keys.ALARM_MEDIA_IS_VIDEO] = isVideo
+        }
     }
 }

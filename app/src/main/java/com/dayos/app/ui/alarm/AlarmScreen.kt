@@ -1,6 +1,8 @@
 package com.dayos.app.ui.alarm
 
 import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -10,12 +12,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.dayos.app.alarm.PuzzleAlarmActivity
 import com.dayos.app.alarm.PuzzleAlarmReceiver
@@ -31,6 +35,18 @@ fun AlarmScreen(
     val context = LocalContext.current
     val alarms by vm.alarms.collectAsState()
     val habits by vm.activeHabits.collectAsState()
+    val settings by vm.settings.collectAsState()
+
+    val mediaPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            vm.setCustomAlarmMedia(uri)
+        }
+    }
 
     var showCreate by remember { mutableStateOf(false) }
 
@@ -54,11 +70,60 @@ fun AlarmScreen(
             }
 
             item {
-                Text(
-                    text = "Uses native Android AlarmClock scheduling. Dismissing an alarm solves puzzles and logs your daily wake-up habit.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = c.textSecondary
-                )
+                DayosSectionHeader(title = "Alarm Media (High-Volume Continuous Loop)")
+                DayosSurfaceContainer(elevated = true) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Outlined.MusicNote, contentDescription = null, tint = c.accent, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = settings.alarmMediaLabel,
+                                style = MaterialTheme.typography.titleSmall,
+                                color = c.textPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Text(
+                            text = "Plays continuously on STREAM_ALARM at high volume until all puzzles are solved. Volume-down & back are locked.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = c.textSecondary
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(
+                                onClick = { mediaPicker.launch(arrayOf("video/*", "audio/*")) },
+                                shape = RoundedCornerShape(8.dp)
+                            ) {
+                                Text("Pick Sound / Video")
+                            }
+                            if (settings.alarmMediaUri != null) {
+                                OutlinedButton(
+                                    onClick = { vm.setCustomAlarmMedia(null) },
+                                    shape = RoundedCornerShape(8.dp)
+                                ) {
+                                    Text("Default Video", color = c.textPrimary)
+                                }
+                            }
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                val testIntent = Intent(context, PuzzleAlarmActivity::class.java).apply {
+                                    putExtra(PuzzleAlarmReceiver.EXTRA_ALARM_ID, "test_now")
+                                    putExtra(PuzzleAlarmReceiver.EXTRA_ALARM_LABEL, "Morning Wake Up")
+                                    putExtra(PuzzleAlarmReceiver.EXTRA_PUZZLE_TYPE, "ARITHMETIC")
+                                    putExtra(PuzzleAlarmReceiver.EXTRA_DIFFICULTY, "MEDIUM")
+                                    putExtra(PuzzleAlarmReceiver.EXTRA_PUZZLE_COUNT, 2)
+                                }
+                                context.startActivity(testIntent)
+                            },
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Icon(Icons.Outlined.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp), tint = c.accent)
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Test Alarm Video & Sound Now", color = c.textPrimary)
+                        }
+                    }
+                }
             }
 
             if (alarms.isEmpty()) {

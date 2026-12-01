@@ -468,6 +468,23 @@ class DayosViewModel(application: Application) : AndroidViewModel(application) {
         db.alarmDao().deleteAlarm(alarm.id)
     }
 
+    fun setCustomAlarmMedia(uri: Uri?) = viewModelScope.launch {
+        if (uri == null) {
+            app.preferencesStore.setAlarmMedia(
+                uri = null,
+                label = "Shuzo Matsuoka — You Are The Sun (Default Video)",
+                isVideo = true
+            )
+            _statusBanner.value = "Reset alarm to default Shuzo Matsuoka video."
+            return@launch
+        }
+        val (name, _, mime) = app.obsidianVaultManager.inspectUri(uri)
+        val isVideo = mime.startsWith("video/", ignoreCase = true) ||
+            name.endsWith(".mp4", true) || name.endsWith(".mkv", true) || name.endsWith(".webm", true)
+        app.preferencesStore.setAlarmMedia(uri.toString(), name, isVideo)
+        _statusBanner.value = "Alarm media set to: $name"
+    }
+
     // ==================== PHASE 4: SMART FILE ORGANIZER & OBSIDIAN ====================
     val fileRules: StateFlow<List<FileRuleEntity>> = db.fileOrganizerDao()
         .observeRules()
