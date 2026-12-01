@@ -49,6 +49,8 @@ object DayosNotificationChannels {
             ).apply {
                 description = "Wake-up alarms with puzzle dismissal."
                 enableVibration(true)
+                setBypassDnd(true)
+                lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
             }
         )
         channels.forEach { manager.createNotificationChannel(it) }

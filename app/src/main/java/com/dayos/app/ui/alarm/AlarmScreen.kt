@@ -1,6 +1,13 @@
 package com.dayos.app.ui.alarm
 
+import android.app.AlarmManager
+import android.app.NotificationManager
+import android.content.Context
 import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.PowerManager
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -50,6 +57,16 @@ fun AlarmScreen(
 
     var showCreate by remember { mutableStateOf(false) }
 
+    // Check Android 14/15 sleep-mode alarm permissions
+    val alarmMgr = remember { context.getSystemService(Context.ALARM_SERVICE) as AlarmManager }
+    val notifMgr = remember { context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager }
+    val powerMgr = remember { context.getSystemService(Context.POWER_SERVICE) as PowerManager }
+
+    val canExact = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) alarmMgr.canScheduleExactAlarms() else true
+    val canFullScreen = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) notifMgr.canUseFullScreenIntent() else true
+    val batteryUnrestricted = powerMgr.isIgnoringBatteryOptimizations(context.packageName)
+    val allPermissionsReady = canExact && canFullScreen && batteryUnrestricted
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -66,6 +83,71 @@ fun AlarmScreen(
                         Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", tint = c.textPrimary)
                     }
                     Text("Puzzle Alarm", style = MaterialTheme.typography.headlineMedium, color = c.textPrimary)
+                }
+            }
+
+            // Sleep-Mode & Closed-App Reliability Permissions (Android 14/15)
+            if (!allPermissionsReady) {
+                item {
+                    DayosSectionHeader(title = "Required for Sleep-Mode Alarms")
+                    DayosSurfaceContainer(elevated = true) {
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                text = "Android 15 blocks closed-app / lock-screen alarms until these permissions are granted:",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = c.warning
+                            )
+                            if (!canExact) {
+                                OutlinedButton(
+                                    onClick = {
+                                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                                            context.startActivity(
+                                                Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
+                                                    data = Uri.parse("package:${context.packageName}")
+                                                }
+                                            )
+                                        }
+                                    },
+                                    shape = RoundedCornerShape(8.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text("1. Allow Exact Alarms", color = c.textPrimary)
+                                }
+                            }
+                            if (!canFullScreen) {
+                                OutlinedButton(
+                                    onClick = {
+                                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                                            context.startActivity(
+                                                Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT).apply {
+                                                    data = Uri.parse("package:${context.packageName}")
+                                                }
+                                            )
+                                        }
+                                    },
+                                    shape = RoundedCornerShape(8.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text("2. Allow Lock-Screen Full-Screen Alarm", color = c.textPrimary)
+                                }
+                            }
+                            if (!batteryUnrestricted) {
+                                OutlinedButton(
+                                    onClick = {
+                                        context.startActivity(
+                                            Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                                                data = Uri.parse("package:${context.packageName}")
+                                            }
+                                        )
+                                    },
+                                    shape = RoundedCornerShape(8.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text("3. Allow Unrestricted Battery (Doze)", color = c.textPrimary)
+                                }
+                            }
+                        }
+                    }
                 }
             }
 

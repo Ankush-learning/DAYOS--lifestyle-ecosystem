@@ -12,6 +12,7 @@ import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
@@ -34,6 +35,7 @@ class AlarmPlaybackService : Service() {
     private var volumeGuardJob: Job? = null
     private var previousAlarmVolume: Int? = null
     private var vibrator: Vibrator? = null
+    private var serviceWakeLock: PowerManager.WakeLock? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -67,6 +69,7 @@ class AlarmPlaybackService : Service() {
 
     private fun startContinuousAlarmPlayback() {
         isPlaying = true
+        acquireServiceWakeLock()
         boostAlarmVolume()
         startVibration()
 
@@ -191,12 +194,33 @@ class AlarmPlaybackService : Service() {
         vibrator = null
     }
 
+    private fun acquireServiceWakeLock() {
+        runCatching {
+            if (serviceWakeLock?.isHeld == true) return
+            val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+            serviceWakeLock = pm.newWakeLock(
+                PowerManager.PARTIAL_WAKE_LOCK,
+                "dayos:alarm_playback_wakelock"
+            ).apply {
+                acquire(30 * 60 * 1000L) // max 30m safety cap
+            }
+        }
+    }
+
+    private fun releaseServiceWakeLock() {
+        runCatching {
+            if (serviceWakeLock?.isHeld == true) serviceWakeLock?.release()
+        }
+        serviceWakeLock = null
+    }
+
     private fun stopPlaybackAndSelf() {
         isPlaying = false
         volumeGuardJob?.cancel()
         stopVibration()
         releaseMediaPlayer()
         restoreAlarmVolume()
+        releaseServiceWakeLock()
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
