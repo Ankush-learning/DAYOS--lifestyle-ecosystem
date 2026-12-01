@@ -168,6 +168,7 @@ private fun DayosRootShell(
     var currentTab by remember { mutableStateOf(DayosTab.TODAY) }
     var systemRoute by remember { mutableStateOf(SystemModuleRoute.HUB) }
     val banner by vm.statusBanner.collectAsState()
+    val snackbarEvent by vm.snackbarEvent.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(openOrganizerTrigger) {
@@ -181,6 +182,20 @@ private fun DayosRootShell(
         banner?.let { msg ->
             snackbarHostState.showSnackbar(msg, duration = SnackbarDuration.Short)
             vm.clearBanner()
+        }
+    }
+
+    LaunchedEffect(snackbarEvent) {
+        snackbarEvent?.let { ev ->
+            val result = snackbarHostState.showSnackbar(
+                message = ev.message,
+                actionLabel = ev.actionLabel,
+                duration = SnackbarDuration.Long
+            )
+            if (result == SnackbarResult.ActionPerformed) {
+                ev.onAction?.invoke()
+            }
+            vm.clearSnackbarEvent()
         }
     }
 

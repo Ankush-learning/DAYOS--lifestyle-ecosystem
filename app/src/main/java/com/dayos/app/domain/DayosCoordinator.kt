@@ -260,8 +260,30 @@ class DayosCoordinator(
         return true
     }
 
+    suspend fun revertScheduleBlock(blockId: String) {
+        val block = db.scheduleDao().getBlockById(blockId) ?: return
+        if (block.status != BlockStatus.COMPLETED.name && block.status != BlockStatus.SKIPPED.name) return
+        val wasCompleted = block.status == BlockStatus.COMPLETED.name
+        db.scheduleDao().updateBlockStatus(blockId, BlockStatus.PLANNED.name)
+
+        if (wasCompleted) {
+            val duration = block.endMinute - block.startMinute
+            block.sourceItemId?.let { srcId ->
+                val task = db.taskDao().getById(srcId)
+                if (task != null && task.isCompleted) {
+                    db.taskDao().setCompleted(task.id, false, null)
+                }
+            }
+            block.goalId?.let { goalId ->
+                db.goalDao().addProgressMinutes(goalId, -duration)
+            }
+        }
+        resyncNotifications(LocalDate.parse(block.dateIso))
+    }
+
     /**
-     * Completes a task directly from the Tasks module -> updates Goal progress & Schedule block.
+     * Completes or reverts a task directly from the Tasks/Today modules ->
+     * updates Goal progress (adding or subtracting cleanly) & syncs matching Schedule block.
      */
     suspend fun toggleTaskCompletion(task: TaskEntity) {
         val newCompleted = !task.isCompleted
@@ -270,8 +292,9 @@ class DayosCoordinator(
             completed = newCompleted,
             completedAt = if (newCompleted) System.currentTimeMillis() else null
         )
-        if (newCompleted && task.goalId != null) {
-            db.goalDao().addProgressMinutes(task.goalId, task.estimatedMinutes)
+        if (task.goalId != null) {
+            val delta = if (newCompleted) task.estimatedMinutes else -task.estimatedMinutes
+            db.goalDao().addProgressMinutes(task.goalId, delta)
         }
         // Sync matching schedule block for today
         val todayBlocks = db.scheduleDao().getBlocksForDate(LocalDate.now().toString())

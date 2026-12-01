@@ -261,7 +261,11 @@ fun ScheduleScreen(vm: DayosViewModel) {
                 editingBlock = null
             },
             onComplete = {
-                vm.completeBlock(blk.id)
+                if (blk.status == BlockStatus.COMPLETED.name || blk.status == BlockStatus.SKIPPED.name) {
+                    vm.revertBlock(blk.id)
+                } else {
+                    vm.completeBlock(blk.id)
+                }
                 editingBlock = null
             },
             onSkip = {
@@ -570,10 +574,16 @@ private fun EditScheduleBlockDialog(
                         modifier = Modifier.horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        AssistChip(onClick = onComplete, label = { Text("Complete") })
-                        AssistChip(onClick = onToggleLock, label = { Text(if (block.isLocked) "Unlock" else "Lock") })
-                        AssistChip(onClick = onSkip, label = { Text("Skip") })
-                        AssistChip(onClick = onDelete, label = { Text("Delete", color = DayosTheme.colors.danger) })
+                        val isDoneOrSkipped = block.status == BlockStatus.COMPLETED.name || block.status == BlockStatus.SKIPPED.name
+                        AssistChip(
+                            onClick = onComplete,
+                            label = { Text(if (isDoneOrSkipped) "Revert" else "Complete", maxLines = 1, softWrap = false) }
+                        )
+                        AssistChip(onClick = onToggleLock, label = { Text(if (block.isLocked) "Unlock" else "Lock", maxLines = 1, softWrap = false) })
+                        if (!isDoneOrSkipped) {
+                            AssistChip(onClick = onSkip, label = { Text("Skip", maxLines = 1, softWrap = false) })
+                        }
+                        AssistChip(onClick = onDelete, label = { Text("Delete", color = DayosTheme.colors.danger, maxLines = 1, softWrap = false) })
                     }
                 }
             }

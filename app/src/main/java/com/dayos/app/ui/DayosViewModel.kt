@@ -36,6 +36,12 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 
+data class DayosSnackbarEvent(
+    val message: String,
+    val actionLabel: String? = null,
+    val onAction: (() -> Unit)? = null
+)
+
 class DayosViewModel(application: Application) : AndroidViewModel(application) {
 
     private val app = application as DayosApplication
@@ -106,11 +112,18 @@ class DayosViewModel(application: Application) : AndroidViewModel(application) {
     private val _statusBanner = MutableStateFlow<String?>(null)
     val statusBanner: StateFlow<String?> = _statusBanner.asStateFlow()
 
+    private val _snackbarEvent = MutableStateFlow<DayosSnackbarEvent?>(null)
+    val snackbarEvent: StateFlow<DayosSnackbarEvent?> = _snackbarEvent.asStateFlow()
+
     private val _isSyncing = MutableStateFlow(false)
     val isSyncing: StateFlow<Boolean> = _isSyncing.asStateFlow()
 
     fun clearBanner() {
         _statusBanner.value = null
+    }
+
+    fun clearSnackbarEvent() {
+        _snackbarEvent.value = null
     }
 
     fun setThemeMode(mode: ThemeMode) = viewModelScope.launch {
@@ -150,7 +163,22 @@ class DayosViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun toggleTaskCompletion(task: TaskEntity) = viewModelScope.launch {
+        val markingDone = !task.isCompleted
         coordinator.toggleTaskCompletion(task)
+        if (markingDone) {
+            _snackbarEvent.value = DayosSnackbarEvent(
+                message = "Completed '${task.title}'",
+                actionLabel = "Revert",
+                onAction = {
+                    viewModelScope.launch {
+                        coordinator.toggleTaskCompletion(task.copy(isCompleted = true))
+                        _statusBanner.value = "Reverted '${task.title}' to active"
+                    }
+                }
+            )
+        } else {
+            _statusBanner.value = "Reverted '${task.title}' to active"
+        }
     }
 
     fun deleteTask(taskId: String) = viewModelScope.launch {
@@ -251,7 +279,20 @@ class DayosViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun completeBlock(blockId: String) = viewModelScope.launch {
+        val blk = db.scheduleDao().getBlockById(blockId)
         coordinator.completeScheduleBlock(blockId)
+        if (blk != null) {
+            _snackbarEvent.value = DayosSnackbarEvent(
+                message = "Completed '${blk.title}'",
+                actionLabel = "Revert",
+                onAction = { revertBlock(blockId) }
+            )
+        }
+    }
+
+    fun revertBlock(blockId: String) = viewModelScope.launch {
+        coordinator.revertScheduleBlock(blockId)
+        _statusBanner.value = "Block reverted to planned"
     }
 
     fun toggleBlockLock(blockId: String) = viewModelScope.launch {

@@ -20,7 +20,7 @@ interface GoalDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(goal: GoalEntity)
 
-    @Query("UPDATE goals SET completedMinutesTotal = completedMinutesTotal + :deltaMinutes WHERE id = :goalId")
+    @Query("UPDATE goals SET completedMinutesTotal = MAX(0, completedMinutesTotal + :deltaMinutes) WHERE id = :goalId")
     suspend fun addProgressMinutes(goalId: String, deltaMinutes: Int)
 
     @Query("SELECT * FROM goal_allocations WHERE goalId = :goalId")

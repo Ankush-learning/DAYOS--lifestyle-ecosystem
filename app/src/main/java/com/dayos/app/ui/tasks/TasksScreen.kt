@@ -12,6 +12,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Undo
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.DeleteOutline
@@ -201,7 +202,18 @@ private fun TaskItemRow(
             }
             Text(text = meta, style = MaterialTheme.typography.bodySmall, color = c.textTertiary)
         }
-        DayosPriorityDot(priority = priority)
+        if (task.isCompleted) {
+            IconButton(onClick = onToggle, modifier = Modifier.size(32.dp)) {
+                Icon(
+                    Icons.AutoMirrored.Outlined.Undo,
+                    contentDescription = "Revert task",
+                    tint = c.accent,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        } else {
+            DayosPriorityDot(priority = priority)
+        }
         Spacer(modifier = Modifier.width(6.dp))
         IconButton(onClick = onDelete, modifier = Modifier.size(30.dp)) {
             Icon(
