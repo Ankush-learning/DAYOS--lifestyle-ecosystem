@@ -2,23 +2,16 @@ package com.dayos.app.ui.theme
 
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
-import com.dayos.app.R
 
 /**
- * Unified single-family typography system for DAYOS using bundled Inter.
+ * Unified single-family typography system for DAYOS.
  * Every text slot (including timestamps and metrics via OpenType "tnum")
- * uses Inter so typography is 100% consistent across all devices and OS themes.
+ * uses one consistent sans-serif family across all screens and dialogs.
  */
-val DayosFontFamily: FontFamily = FontFamily(
-    Font(R.font.inter_regular, FontWeight.Normal),
-    Font(R.font.inter_medium, FontWeight.Medium),
-    Font(R.font.inter_semibold, FontWeight.SemiBold),
-    Font(R.font.inter_semibold, FontWeight.Bold)
-)
+val DayosFontFamily: FontFamily = FontFamily.SansSerif
 
 val DayosTypography = Typography(
     displayLarge = TextStyle(
