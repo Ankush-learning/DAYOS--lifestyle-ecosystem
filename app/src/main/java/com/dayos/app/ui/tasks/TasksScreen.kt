@@ -6,8 +6,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Check
@@ -215,6 +217,7 @@ private fun QuickAddTaskDialog(
     onAdd: (String, String, Int, String?, String, String?) -> Unit
 ) {
     var title by remember { mutableStateOf("") }
+    var titleError by remember { mutableStateOf(false) }
     var priority by remember { mutableStateOf("HIGH") }
     var duration by remember { mutableStateOf(45) }
     var dueToday by remember { mutableStateOf(true) }
@@ -225,11 +228,21 @@ private fun QuickAddTaskDialog(
         onDismissRequest = onDismiss,
         title = { Text("Quick Add Task") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 OutlinedTextField(
                     value = title,
-                    onValueChange = { title = it },
-                    label = { Text("Task title") },
+                    onValueChange = {
+                        title = it
+                        if (it.isNotBlank()) titleError = false
+                    },
+                    label = { Text("Task title (required)") },
+                    isError = titleError,
+                    supportingText = if (titleError) {
+                        { Text("Please enter a task title") }
+                    } else null,
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -285,9 +298,12 @@ private fun QuickAddTaskDialog(
         confirmButton = {
             Button(
                 onClick = {
-                    if (title.isNotBlank()) {
+                    val trimmed = title.trim()
+                    if (trimmed.isEmpty()) {
+                        titleError = true
+                    } else {
                         val due = if (dueToday) LocalDate.now().toString() else null
-                        onAdd(title, priority, duration, due, category, selectedGoalId)
+                        onAdd(trimmed, priority, duration, due, category.trim(), selectedGoalId)
                     }
                 }
             ) {

@@ -4,7 +4,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AutoAwesome
@@ -222,6 +224,7 @@ private fun CreateGoalDialog(
     onCreate: (String, String, String, Int, List<Pair<String, Int>>) -> Unit
 ) {
     var name by remember { mutableStateOf("") }
+    var nameError by remember { mutableStateOf(false) }
     var category by remember { mutableStateOf("Career") }
     var priority by remember { mutableStateOf("HIGH") }
     var track1Name by remember { mutableStateOf("DSA") }
@@ -233,11 +236,22 @@ private fun CreateGoalDialog(
         onDismissRequest = onDismiss,
         title = { Text("New Goal") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 OutlinedTextField(
                     value = name,
-                    onValueChange = { name = it },
-                    label = { Text("Goal name") },
+                    onValueChange = {
+                        name = it
+                        if (it.isNotBlank()) nameError = false
+                    },
+                    label = { Text("Goal name (required)") },
+                    placeholder = { Text("e.g. SWE Internship Prep") },
+                    isError = nameError,
+                    supportingText = if (nameError) {
+                        { Text("Please enter a goal name") }
+                    } else null,
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -248,6 +262,16 @@ private fun CreateGoalDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
+                Text("Priority", style = MaterialTheme.typography.labelMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("CRITICAL", "HIGH", "MEDIUM", "LOW").forEach { p ->
+                        FilterChip(
+                            selected = priority == p,
+                            onClick = { priority = p },
+                            label = { Text(p.take(3)) }
+                        )
+                    }
+                }
                 Text("Weekly tracks (optional)", style = MaterialTheme.typography.labelMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     OutlinedTextField(
@@ -286,15 +310,18 @@ private fun CreateGoalDialog(
         confirmButton = {
             Button(
                 onClick = {
-                    if (name.isNotBlank()) {
+                    val trimmed = name.trim()
+                    if (trimmed.isEmpty()) {
+                        nameError = true
+                    } else {
                         val t1h = track1Hours.toIntOrNull() ?: 0
                         val t2h = track2Hours.toIntOrNull() ?: 0
                         val tracks = buildList {
-                            if (track1Name.isNotBlank() && t1h > 0) add(track1Name to t1h)
-                            if (track2Name.isNotBlank() && t2h > 0) add(track2Name to t2h)
+                            if (track1Name.isNotBlank() && t1h > 0) add(track1Name.trim() to t1h)
+                            if (track2Name.isNotBlank() && t2h > 0) add(track2Name.trim() to t2h)
                         }
                         val total = maxOf(1, tracks.sumOf { it.second })
-                        onCreate(name, category, priority, total, tracks)
+                        onCreate(trimmed, category.trim(), priority, total, tracks)
                     }
                 }
             ) {
