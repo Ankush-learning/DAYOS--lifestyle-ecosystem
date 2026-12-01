@@ -44,6 +44,18 @@
                     android:scheme="com.dayos.app"
                     android:host="oauth2redirect" />
             </intent-filter>
+
+            <!-- Receive shared files directly from WhatsApp, Chrome, Downloads, etc. -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
         </activity>
 
         <!-- Unified Notification Action & Trigger Receiver -->

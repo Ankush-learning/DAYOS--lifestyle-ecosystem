@@ -143,6 +143,27 @@ class ObsidianVaultManager(
     }
 
     /**
+     * Scans a user-authorized SAF source folder (e.g., Downloads or WhatsApp Documents)
+     * for supported documents/images not yet imported (checked by filename/size).
+     */
+    suspend fun scanSourceFolder(sourceTreeUri: Uri): List<Triple<Uri, String, Long>> = withContext(Dispatchers.IO) {
+        val supportedExts = setOf("pdf", "ppt", "pptx", "doc", "docx", "zip", "png", "jpg", "jpeg", "webp", "txt", "md", "ipynb")
+        val root = DocumentFile.fromTreeUri(context, sourceTreeUri) ?: return@withContext emptyList()
+        if (!root.canRead()) return@withContext emptyList()
+
+        root.listFiles()
+            .filter { it.isFile }
+            .sortedByDescending { it.lastModified() }
+            .take(40)
+            .mapNotNull { doc ->
+                val name = doc.name ?: return@mapNotNull null
+                val ext = name.substringAfterLast('.', "").lowercase()
+                if (ext !in supportedExts) return@mapNotNull null
+                Triple(doc.uri, name, doc.length())
+            }
+    }
+
+    /**
      * Undoes a previously imported file by deleting ONLY the DAYOS-copied file and its
      * generated Markdown index note inside the vault. Original source file is untouched.
      */

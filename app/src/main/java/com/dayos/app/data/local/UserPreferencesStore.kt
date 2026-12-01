@@ -29,6 +29,7 @@ data class DayosUserSettings(
     val quietHoursEndMinute: Int = 7 * 60,
     val notificationsEnabled: Boolean = true,
     val obsidianVaultTreeUri: String? = null,
+    val sourceFolderTreeUri: String? = null,
     val autoOrganizeFiles: Boolean = false
 ) {
     fun toSchedulingPreferences(): SchedulingPreferences = SchedulingPreferences(
@@ -53,6 +54,7 @@ class UserPreferencesStore(private val context: Context) {
         val QUIET_END = intPreferencesKey("quiet_end")
         val NOTIFICATIONS_ENABLED = booleanPreferencesKey("notifications_enabled")
         val OBSIDIAN_VAULT_URI = stringPreferencesKey("obsidian_vault_uri")
+        val SOURCE_FOLDER_URI = stringPreferencesKey("source_folder_uri")
         val AUTO_ORGANIZE_FILES = booleanPreferencesKey("auto_organize_files")
         val PROFILE_SEEDED_V1 = booleanPreferencesKey("ankush_profile_seeded_v1")
     }
@@ -69,6 +71,7 @@ class UserPreferencesStore(private val context: Context) {
             quietHoursEndMinute = prefs[Keys.QUIET_END] ?: (7 * 60),
             notificationsEnabled = prefs[Keys.NOTIFICATIONS_ENABLED] ?: true,
             obsidianVaultTreeUri = prefs[Keys.OBSIDIAN_VAULT_URI],
+            sourceFolderTreeUri = prefs[Keys.SOURCE_FOLDER_URI],
             autoOrganizeFiles = prefs[Keys.AUTO_ORGANIZE_FILES] ?: false
         )
     }
@@ -95,6 +98,12 @@ class UserPreferencesStore(private val context: Context) {
     suspend fun setObsidianVaultUri(uri: String?) {
         context.dayosPrefsDataStore.edit {
             if (uri == null) it.remove(Keys.OBSIDIAN_VAULT_URI) else it[Keys.OBSIDIAN_VAULT_URI] = uri
+        }
+    }
+
+    suspend fun setSourceFolderUri(uri: String?) {
+        context.dayosPrefsDataStore.edit {
+            if (uri == null) it.remove(Keys.SOURCE_FOLDER_URI) else it[Keys.SOURCE_FOLDER_URI] = uri
         }
     }
 

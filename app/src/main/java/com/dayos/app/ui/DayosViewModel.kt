@@ -485,6 +485,38 @@ class DayosViewModel(application: Application) : AndroidViewModel(application) {
         _statusBanner.value = if (uri != null) "Obsidian vault connected via SAF." else "Obsidian vault disconnected."
     }
 
+    fun setSourceFolderUri(uri: String?) = viewModelScope.launch {
+        app.preferencesStore.setSourceFolderUri(uri)
+        if (uri != null) {
+            _statusBanner.value = "Source folder linked — scanning for documents..."
+            scanLinkedSourceFolder(Uri.parse(uri))
+        }
+    }
+
+    fun scanLinkedSourceFolder(overrideUri: Uri? = null) = viewModelScope.launch {
+        val uri = overrideUri ?: settings.value.sourceFolderTreeUri?.let { Uri.parse(it) }
+        if (uri == null) {
+            _statusBanner.value = "Link a source folder (e.g. Downloads) first."
+            return@launch
+        }
+        val scanned = app.obsidianVaultManager.scanSourceFolder(uri)
+        if (scanned.isEmpty()) {
+            _statusBanner.value = "No new supported documents found in linked folder."
+            return@launch
+        }
+        val rules = db.fileOrganizerDao().getEnabledRules()
+        val existingQueuedUris = _incomingFiles.value.map { it.uri.toString() }.toSet()
+        val newItems = scanned
+            .filter { it.first.toString() !in existingQueuedUris }
+            .map { (fileUri, name, size) ->
+                val mime = app.contentResolver.getType(fileUri) ?: "application/octet-stream"
+                val classification = FileCategorizer.classify(name, rules, confirmedSourceLabel = "Linked source folder")
+                IncomingFileItem(fileUri, name, size, mime, classification)
+            }
+        _incomingFiles.value = newItems + _incomingFiles.value
+        _statusBanner.value = "Found ${newItems.size} document(s) ready for review."
+    }
+
     fun enqueueIncomingFileUris(uris: List<Uri>, confirmedSourceLabel: String? = null) = viewModelScope.launch {
         val rules = db.fileOrganizerDao().getEnabledRules()
         val newItems = uris.map { uri ->

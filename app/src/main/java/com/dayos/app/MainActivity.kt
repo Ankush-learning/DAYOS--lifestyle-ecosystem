@@ -3,6 +3,7 @@ package com.dayos.app
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -20,7 +21,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import com.dayos.app.data.local.ThemeMode
@@ -60,11 +63,13 @@ class MainActivity : ComponentActivity() {
         ActivityResultContracts.RequestPermission()
     ) { /* handled gracefully */ }
 
+    private val openOrganizerSignal = mutableStateOf(0)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         requestNotificationPermissionIfNeeded()
-        handleOAuthIntent(intent)
+        handleIncomingIntent(intent)
 
         setContent {
             val settings by viewModel.settings.collectAsState()
@@ -75,14 +80,17 @@ class MainActivity : ComponentActivity() {
             }
 
             DayosTheme(darkTheme = darkTheme) {
-                DayosRootShell(vm = viewModel)
+                DayosRootShell(
+                    vm = viewModel,
+                    openOrganizerTrigger = openOrganizerSignal.value
+                )
             }
         }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        handleOAuthIntent(intent)
+        handleIncomingIntent(intent)
     }
 
     override fun onResume() {
@@ -92,13 +100,45 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun handleOAuthIntent(intent: Intent?) {
-        val data = intent?.data ?: return
-        if (data.scheme == "com.dayos.app" && data.host == "oauth2redirect") {
+    private fun handleIncomingIntent(intent: Intent?) {
+        if (intent == null) return
+
+        // 1. OAuth redirect
+        val data = intent.data
+        if (data != null && data.scheme == "com.dayos.app" && data.host == "oauth2redirect") {
             lifecycleScope.launch {
                 val result = viewModel.oauthManager.handleAuthRedirect(data)
                 if (result.isSuccess) {
                     viewModel.syncCalendarNow()
+                }
+            }
+            return
+        }
+
+        // 2. Shared files from WhatsApp / Chrome / Files app
+        when (intent.action) {
+            Intent.ACTION_SEND -> {
+                @Suppress("DEPRECATION")
+                val uri = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+                } else {
+                    intent.getParcelableExtra(Intent.EXTRA_STREAM)
+                }
+                if (uri != null) {
+                    viewModel.enqueueIncomingFileUris(listOf(uri), confirmedSourceLabel = "Shared via Android")
+                    openOrganizerSignal.value++
+                }
+            }
+            Intent.ACTION_SEND_MULTIPLE -> {
+                @Suppress("DEPRECATION")
+                val uris = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java)
+                } else {
+                    intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM)
+                }
+                if (!uris.isNullOrEmpty()) {
+                    viewModel.enqueueIncomingFileUris(uris, confirmedSourceLabel = "Shared via Android")
+                    openOrganizerSignal.value++
                 }
             }
         }
@@ -118,12 +158,22 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun DayosRootShell(vm: DayosViewModel) {
+private fun DayosRootShell(
+    vm: DayosViewModel,
+    openOrganizerTrigger: Int = 0
+) {
     val c = DayosTheme.colors
     var currentTab by remember { mutableStateOf(DayosTab.TODAY) }
     var systemRoute by remember { mutableStateOf(SystemModuleRoute.HUB) }
     val banner by vm.statusBanner.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(openOrganizerTrigger) {
+        if (openOrganizerTrigger > 0) {
+            currentTab = DayosTab.SYSTEM
+            systemRoute = SystemModuleRoute.ORGANIZER
+        }
+    }
 
     LaunchedEffect(banner) {
         banner?.let { msg ->
@@ -161,7 +211,10 @@ private fun DayosRootShell(vm: DayosViewModel) {
                             label = {
                                 Text(
                                     text = tab.label,
-                                    style = MaterialTheme.typography.labelMedium
+                                    style = MaterialTheme.typography.labelMedium.copy(fontSize = 10.5.sp),
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             },
                             colors = NavigationBarItemDefaults.colors(

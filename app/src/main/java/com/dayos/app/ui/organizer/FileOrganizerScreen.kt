@@ -60,7 +60,22 @@ fun FileOrganizerScreen(
         }
     }
 
+    val sourceFolderPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree()
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            }
+            vm.setSourceFolderUri(uri.toString())
+        }
+    }
+
     val vaultConnected = !settings.obsidianVaultTreeUri.isNullOrBlank()
+    val sourceConnected = !settings.sourceFolderTreeUri.isNullOrBlank()
     val totalImportedBytes = imported.filter { !it.isUndone }.sumOf { it.sizeBytes }
 
     LazyColumn(
@@ -135,6 +150,45 @@ fun FileOrganizerScreen(
                             Icon(Icons.Outlined.UploadFile, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
                             Text("Pick Files", color = c.textPrimary)
+                        }
+                    }
+                }
+            }
+        }
+
+        // WhatsApp & Downloads Source Workflow
+        item {
+            DayosSectionHeader(title = "WhatsApp & Downloads Intake")
+            DayosSurfaceContainer {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "1. From WhatsApp: open any PDF/PPTX/DOCX → tap Share → select DAYOS. It opens right here pre-classified.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = c.textSecondary
+                    )
+                    Text(
+                        text = "2. Or link a folder (Downloads / accessible WhatsApp folder) via SAF and tap Scan Now.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = c.textSecondary
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(
+                            onClick = { sourceFolderPicker.launch(null) },
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Icon(Icons.Outlined.CreateNewFolder, contentDescription = null, modifier = Modifier.size(16.dp), tint = c.textPrimary)
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(if (sourceConnected) "Change Source" else "Link Source Folder", color = c.textPrimary)
+                        }
+                        if (sourceConnected) {
+                            FilledTonalButton(
+                                onClick = { vm.scanLinkedSourceFolder() },
+                                shape = RoundedCornerShape(8.dp)
+                            ) {
+                                Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Scan Now")
+                            }
                         }
                     }
                 }
